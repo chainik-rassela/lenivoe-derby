@@ -541,8 +541,10 @@ function updateCar(c) {
     if (keys['Space']) drift = true;
   } else {
     c.aiT--;
-    const hpRatio = c.hp / c.maxHp;
-    const isLowHp = hpRatio < 0.42;
+ const aliveList = cars.filter(x => !x.dead);
+ const isEndgame = aliveList.length <= 3 || aliveList.every(x => (x.hp / x.maxHp) < 0.45);
+ const hpRatio = c.hp / c.maxHp;
+ const isLowHp = !isEndgame && hpRatio < 0.42;
 
     if (c.aiRev > 0) {
       c.aiRev--;
@@ -596,8 +598,8 @@ function updateCar(c) {
       } else {
         if (!c.target || c.target.dead || c.aiT <= 0) {
           const list = cars.filter(x => !x.dead && x !== c);
-          list.sort((a, b) => (a.hp * 0.9 + Math.hypot(a.x - c.x, a.z - c.z)) - (b.hp * 0.9 + Math.hypot(b.x - c.x, b.z - c.z)));
-          const pickIdx = Math.min(list.length - 1, Math.floor(Math.random() * Math.min(3, list.length)));
+          list.sort((a, b) => isEndgame ? (a.hp - b.hp) : ((a.hp * 0.9 + Math.hypot(a.x - c.x, a.z - c.z)) - (b.hp * 0.9 + Math.hypot(b.x - c.x, b.z - c.z))));
+          const pickIdx = isEndgame ? 0 : Math.min(list.length - 1, Math.floor(Math.random() * Math.min(3, list.length)));
           c.target = list[pickIdx];
           c.aiT = 95 + Math.random() * 85;
           c.aiTurn = Math.random() > 0.5 ? 1 : -1;
