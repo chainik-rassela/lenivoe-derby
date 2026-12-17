@@ -14,6 +14,11 @@ const btnMainMenu = document.getElementById('btn-main-menu');
 const radarCanvas = document.getElementById('radar');
 const rctx = radarCanvas.getContext('2d');
 
+const hudRoundBox = document.getElementById('hud-round-box');
+const roundInfoEl = document.getElementById('round-info');
+const hudTimerBox = document.getElementById('hud-timer-box');
+const roundTimerEl = document.getElementById('round-timer');
+
 const ARENA = { rx: 175, ry: 115 };
 const CAR_W = 4.6, CAR_H = 2.4;
 
@@ -27,15 +32,10 @@ let kills = 0;
 let shake = 0;
 let hitStop = 0;
 let camMode = 0;
-let menuOrbitAngle = 0;
 let menuAnimId = null;
 let previewCarGroup = null;
 let countdownTimer = 0;
 let lastBeepSec = 0;
-const hudRoundBox = document.getElementById('hud-round-box');
-const roundInfoEl = document.getElementById('round-info');
-const hudTimerBox = document.getElementById('hud-timer-box');
-const roundTimerEl = document.getElementById('round-timer');
 
 let currentRound = 1;
 let roundTimeFrames = 0;
@@ -595,10 +595,10 @@ function updateCar(c) {
     if (keys['Space']) drift = true;
   } else {
     c.aiT--;
- const aliveList = cars.filter(x => !x.dead);
- const isEndgame = aliveList.length <= 3 || aliveList.every(x => (x.hp / x.maxHp) < 0.45);
- const hpRatio = c.hp / c.maxHp;
- const isLowHp = !isEndgame && hpRatio < 0.42;
+    const aliveList = cars.filter(x => !x.dead);
+    const isEndgame = aliveList.length <= 3 || aliveList.every(x => (x.hp / x.maxHp) < 0.45);
+    const hpRatio = c.hp / c.maxHp;
+    const isLowHp = !isEndgame && hpRatio < 0.42;
 
     if (c.aiRev > 0) {
       c.aiRev--;
@@ -944,8 +944,11 @@ function startGame() {
 function endMatch(isVictory, prizeAmount) {
   running = false;
   paused = false;
+  roundTransition = false;
   countdownTimer = 0;
   if (countdownEl) countdownEl.classList.add('hidden');
+  if (hudRoundBox) hudRoundBox.classList.add('hidden');
+  if (hudTimerBox) hudTimerBox.classList.add('hidden');
   if (window.SoundFX) SoundFX.update(0, false, false, false);
   pauseMenu.style.display = 'none';
 
@@ -1006,6 +1009,7 @@ function loop() {
       if (window.SoundFX) SoundFX.playBeep(true);
     }
   }
+
   const isTourney = window.GameSettings.selectedMode === 'tournament';
   if (isTourney && currentRound === 1 && countdownTimer === 0 && !roundTransition) {
     roundTimeFrames--;
@@ -1152,16 +1156,16 @@ function menuIdleLoop() {
     menuAnimId = null;
     return;
   }
-  menuOrbitAngle += 0.0035;
-  const dist = 12.5;
-  const cx = Math.cos(menuOrbitAngle) * dist;
-  const cz = Math.sin(menuOrbitAngle) * dist;
-  // Вектор «вправо» относительно взгляда камеры, чтобы машина всегда оставалась строго в левой части экрана
-  const rightX = -Math.sin(menuOrbitAngle);
-  const rightZ = Math.cos(menuOrbitAngle);
-
-  camera.position.set(cx, 5.2, cz);
-  camera.lookAt(rightX * 3.8, 1.1, rightZ * 3.8);
+  if (!previewCarGroup && typeof window.updateMenuPreviewCar === 'function') {
+    window.updateMenuPreviewCar();
+  }
+  if (previewCarGroup) {
+    previewCarGroup.rotation.y += 0.005;
+  }
+  camera.position.set(0, 4.6, 12.5);
+  camera.lookAt(3.2, 1.1, 0);
   renderer.render(scene, camera);
   menuAnimId = requestAnimationFrame(menuIdleLoop);
 }
+
+menuIdleLoop();
