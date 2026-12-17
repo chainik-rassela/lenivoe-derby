@@ -1,148 +1,159 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <title>Wisconsin Derby 1990 — 3D</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<title>Wisconsin Derby 1990 — 3D</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div id="hud">
-  <div>
-    <div style="font-size:12px;color:#a89882;margin-bottom:3px;">ПРОЧНОСТЬ (<span id="hud-car-name">БРАЙАН #77</span>) — <span id="hp-num" style="color:#fff;">220/220</span></div>
-    <div id="hp-wrap"><div id="hp-bar"></div></div>
+  <div class="hud-block">
+    <div id="hud-car-name" class="hud-label">ПРОЧНОСТЬ (МАСЛКАР #77)</div>
+    <div class="hp-row">
+      <div id="hp-wrap"><div id="hp-bar"></div></div>
+      <span id="hp-num" class="hp-num">220/220</span>
+    </div>
   </div>
-  <div><span style="color:#a89882;">НА ХОДУ:</span> <b id="alive" style="color:#f5b041;">9 / 9</b></div>
-  <div><span style="color:#a89882;">НОКАУТЫ:</span> <b id="kills" style="color:#f5b041;">0</b></div>
-  <div><span style="color:#a89882;">БАНК:</span> <b id="bank-hud" style="color:#2ecc71;">$0</b></div>
+  <div id="hud-round-box" class="hud-stat hidden">РАУНД: <b id="round-info">1 / 2</b></div>
+  <div id="hud-timer-box" class="hud-stat hidden">ВРЕМЯ: <b id="round-timer">75с</b></div>
+  <div class="hud-stat">НА ХОДУ: <b id="alive">9 / 9</b></div>
+  <div class="hud-stat">НОКАУТЫ: <b id="kills">0</b></div>
+  <div class="hud-stat">БАНК: <b id="bank-val" class="green">$0</b></div>
   <button id="sound-btn-hud" class="hud-btn">ЗВУК: ВКЛ [M]</button>
-  <button id="pause-btn-hud" title="Пауза (ESC)">ПАУЗА [ESC]</button>
+  <button id="pause-btn-hud" class="hud-btn">ПАУЗА [ESC]</button>
 </div>
 
-<div id="countdown" class="countdown hidden">3</div>
 <canvas id="radar" width="220" height="150"></canvas>
-<div id="cam-hint"><b>W A S D</b> — Езда &nbsp;|&nbsp; <b>ПРОБЕЛ</b> — Ручник &nbsp;|&nbsp; <b>C</b> — Камера &nbsp;|&nbsp; <b>R</b> — Сброс авто &nbsp;|&nbsp; <b>ESC</b> — Пауза</div>
+<div id="countdown" class="countdown hidden">3</div>
+
+<div id="controls-hint">
+  <b>W A S D</b> / <b>Стрелки</b> — Газ и руль &nbsp;|&nbsp; <b>ПРОБЕЛ</b> — Ручник &nbsp;|&nbsp; <b>C</b> — Камера &nbsp;|&nbsp; <b>R</b> — Сброс авто &nbsp;|&nbsp; <b>ESC</b> — Пауза
+</div>
 
 <div id="overlay">
   <div class="menu-box">
     <div class="menu-header">
-      <div class="subtitle">ARENA DESTRUCTION CHAMPIONSHIP</div>
       <h1 id="title">WISCONSIN DERBY 1990</h1>
-      <div id="result-banner" class="result-banner hidden"></div>
+      <div class="career-badge">ЗАРАБОТАНО В КАРЬЕРЕ: <b id="menu-bank">$0</b> &nbsp;|&nbsp; ПОБЕД: <b id="menu-wins">0</b></div>
     </div>
 
-    <div class="menu-grid">
-      <div class="menu-panel">
-        <div class="panel-title">1. ВЫБОР МАШИНЫ И ЦВЕТА</div>
+    <div id="result-banner" class="result-banner hidden"></div>
 
-        <div class="class-cards" id="class-selector">
+    <div class="garage-grid">
+      <div class="garage-panel">
+        <div class="panel-title">1. ВЫБОР МАШИНЫ (ЧЕСТНЫЙ МОНОКЛАСС)</div>
+        <div class="class-list" id="class-list">
           <div class="class-card" data-class="drift">
-            <div class="c-name">ДРИФТ-КОРЧ</div>
-            <div class="c-tag">Лёгкий и быстрый</div>
+            <div class="class-top">
+              <span class="class-name">ДРИФТ-КОРЧ #86</span>
+              <span class="class-tag">БЫСТРЫЙ</span>
+            </div>
+            <div class="class-desc">Лёгкий кузов с антикрылом, мгновенный разгон и глубокие заносы.</div>
+            <div class="stat-bars">
+              <div class="stat-row"><span>Броня</span><div class="bar"><i style="width:65%"></i></div></div>
+              <div class="stat-row"><span>Скорость</span><div class="bar"><i style="width:95%"></i></div></div>
+              <div class="stat-row"><span>Удар</span><div class="bar"><i style="width:60%"></i></div></div>
+            </div>
           </div>
+
           <div class="class-card active" data-class="muscle">
-            <div class="c-name">МАСЛКАР #77</div>
-            <div class="c-tag">Золотой баланс</div>
+            <div class="class-top">
+              <span class="class-name">МАСЛКАР #77</span>
+              <span class="class-tag">БАЛАНС</span>
+            </div>
+            <div class="class-desc">Классический седан с нагнетателем V8 и стальными бамперами.</div>
+            <div class="stat-bars">
+              <div class="stat-row"><span>Броня</span><div class="bar"><i style="width:82%"></i></div></div>
+              <div class="stat-row"><span>Скорость</span><div class="bar"><i style="width:80%"></i></div></div>
+              <div class="stat-row"><span>Удар</span><div class="bar"><i style="width:80%"></i></div></div>
+            </div>
           </div>
+
           <div class="class-card" data-class="tank">
-            <div class="c-name">БРОНЕТАНК</div>
-            <div class="c-tag">Тяжёлый таран</div>
+            <div class="class-top">
+              <span class="class-name">БРОНЕТАНК #01</span>
+              <span class="class-tag">ТЯЖЁЛЫЙ</span>
+            </div>
+            <div class="class-desc">Тяжёлый пикап с таранным отвалом спереди и усиленными бортами.</div>
+            <div class="stat-bars">
+              <div class="stat-row"><span>Броня</span><div class="bar"><i style="width:100%"></i></div></div>
+              <div class="stat-row"><span>Скорость</span><div class="bar"><i style="width:62%"></i></div></div>
+              <div class="stat-row"><span>Удар</span><div class="bar"><i style="width:100%"></i></div></div>
+            </div>
           </div>
         </div>
 
-        <div class="stats-box">
-          <div class="stat-row">
-            <span>БРОНЯ (HP)</span>
-            <div class="stat-track"><div id="stat-hp" class="stat-fill" style="width:72%"></div></div>
-            <b id="val-hp">220</b>
-          </div>
-          <div class="stat-row">
-            <span>СКОРОСТЬ</span>
-            <div class="stat-track"><div id="stat-spd" class="stat-fill" style="width:75%"></div></div>
-            <b id="val-spd">75%</b>
-          </div>
-          <div class="stat-row">
-            <span>МАНЕВРЕННОСТЬ</span>
-            <div class="stat-track"><div id="stat-hnd" class="stat-fill" style="width:75%"></div></div>
-            <b id="val-hnd">75%</b>
-          </div>
-          <div class="stat-row">
-            <span>СИЛА ТАРАНА</span>
-            <div class="stat-track"><div id="stat-pwr" class="stat-fill" style="width:70%"></div></div>
-            <b id="val-pwr">70%</b>
-          </div>
-        </div>
-
-        <div class="color-row">
-          <span class="row-label">ЦВЕТ КУЗОВА:</span>
-          <div class="color-swatches" id="color-selector">
-            <button type="button" class="swatch active" data-color="#2980b9" style="background:#2980b9" title="Синий"></button>
-            <button type="button" class="swatch" data-color="#c0392b" style="background:#c0392b" title="Красный"></button>
-            <button type="button" class="swatch" data-color="#27ae60" style="background:#27ae60" title="Зелёный"></button>
-            <button type="button" class="swatch" data-color="#d4ac0d" style="background:#d4ac0d" title="Жёлтый"></button>
-            <button type="button" class="swatch" data-color="#8e44ad" style="background:#8e44ad" title="Фиолетовый"></button>
-            <button type="button" class="swatch" data-color="#e67e22" style="background:#e67e22" title="Оранжевый"></button>
-            <button type="button" class="swatch" data-color="#2c3e50" style="background:#2c3e50" title="Графит"></button>
-          </div>
+        <div class="panel-title" style="margin-top:12px;">2. ЦВЕТ КУЗОВА</div>
+        <div class="color-row" id="color-list">
+          <button class="color-swatch active" data-color="#2980b9" style="background:#2980b9;" title="Синий"></button>
+          <button class="color-swatch" data-color="#c0392b" style="background:#c0392b;" title="Красный"></button>
+          <button class="color-swatch" data-color="#27ae60" style="background:#27ae60;" title="Зелёный"></button>
+          <button class="color-swatch" data-color="#d4ac0d" style="background:#d4ac0d;" title="Жёлтый"></button>
+          <button class="color-swatch" data-color="#8e44ad" style="background:#8e44ad;" title="Фиолетовый"></button>
+          <button class="color-swatch" data-color="#d35400" style="background:#d35400;" title="Оранжевый"></button>
+          <button class="color-swatch" data-color="#ecf0f1" style="background:#ecf0f1;" title="Белый"></button>
         </div>
       </div>
 
-      <div class="menu-panel">
-        <div class="panel-title">2. НАСТРОЙКИ ЗАЕЗДА</div>
+      <div class="garage-panel">
+        <div class="panel-title">3. РЕЖИМ И НАСТРОЙКИ ЗАЕЗДА</div>
 
         <div class="setting-group">
-          <div class="row-label">СЛОЖНОСТЬ БОТОВ:</div>
-          <div class="opt-group" id="diff-selector">
-            <button type="button" class="opt-btn" data-diff="easy">НОВИЧКИ</button>
-            <button type="button" class="opt-btn active" data-diff="normal">ОПЫТНЫЕ</button>
-            <button type="button" class="opt-btn" data-diff="hard">БЕЗУМИЕ</button>
+          <label>ФОРМАТ СОРЕВНОВАНИЙ:</label>
+          <div class="pill-group" id="mode-list">
+            <button class="pill active" data-mode="single">ОДИНОЧНЫЙ</button>
+            <button class="pill" data-mode="tournament">ТУРНИР (2 РАУНДА • x2.5)</button>
           </div>
         </div>
 
         <div class="setting-group">
-          <div class="row-label">КОЛИЧЕСТВО СОПЕРНИКОВ:</div>
-          <div class="opt-group" id="count-selector">
-            <button type="button" class="opt-btn" data-count="5">5 МАШИН</button>
-            <button type="button" class="opt-btn active" data-count="8">8 МАШИН</button>
-            <button type="button" class="opt-btn" data-count="11">11 МАШИН</button>
+          <label>СЛОЖНОСТЬ СОПЕРНИКОВ:</label>
+          <div class="pill-group" id="diff-list">
+            <button class="pill" data-diff="easy">НОВИЧКИ</button>
+            <button class="pill active" data-diff="normal">ОПЫТНЫЕ</button>
+            <button class="pill" data-diff="hard">БЕЗУМИЕ</button>
           </div>
         </div>
 
-        <div class="career-card">
-          <div>
-            <div style="font-size:11px;color:#a89882;">ПРИЗ ЗА ПОБЕДУ</div>
-            <div id="prize-preview" style="font-size:20px;font-weight:bold;color:#2ecc71;">$750</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px;color:#a89882;">ТВОЙ БАНК / ПОБЕДЫ</div>
-            <div style="font-size:16px;font-weight:bold;color:#f5b041;"><span id="menu-bank">$0</span> &nbsp;|&nbsp; <span id="menu-wins">0</span> побед</div>
+        <div class="setting-group">
+          <label>КОЛИЧЕСТВО СОПЕРНИКОВ НА АРЕНЕ:</label>
+          <div class="pill-group" id="count-list">
+            <button class="pill" data-count="5">5 МАШИН</button>
+            <button class="pill active" data-count="8">8 МАШИН</button>
+            <button class="pill" data-count="11">11 МАШИН</button>
           </div>
         </div>
 
-        <button type="button" id="btn-rules-toggle" class="btn-rules">ПРАВИЛА И УПРАВЛЕНИЕ</button>
-        <div id="rules-box" class="rules-box hidden">
-          • Все соперники выезжают на машинах <b>твоего же класса</b> — решает только мастерство!<br>
-          • Бей соперников <b>бампером или кормой в их бока</b> (лобовой удар бьёт обоих).<br>
-          • <b>W A S D / Стрелки</b> — газ и руль, <b>ПРОБЕЛ</b> — ручник, <b>C</b> — камера, <b>R</b> — сброс, <b>ESC</b> — пауза.
+        <div class="prize-preview">
+          <span>НАГРАДА ЗА ПОБЕДУ:</span>
+          <b id="prize-preview-val">$750</b>
+        </div>
+
+        <div class="rules-box">
+          <div class="rules-title">ПРАВИЛА АРЕНЫ:</div>
+          <ul>
+            <li>Бей соперников <b>бампером или кормой в их бока</b> — лобовой таран бьёт обоих.</li>
+            <li>В заезде участвуют <b>машины одного класса</b> — всё решает твоё мастерство.</li>
+            <li>В <b>Турнире</b> первый раунд длится 75 сек — выжившие переходят в Финал с текущим HP за приз <b>x2.5</b>!</li>
+          </ul>
         </div>
       </div>
     </div>
 
     <div class="menu-footer">
-      <button id="btn" class="btn-start">ВЫЕХАТЬ НА АРЕНУ</button>
+      <button id="btn" class="primary-btn">ВЫЕХАТЬ НА АРЕНУ</button>
     </div>
   </div>
 </div>
 
 <div id="pause-menu">
-  <h1>ПАУЗА</h1>
-  <p style="margin-bottom:16px;color:#a89882;">Заезд приостановлен. Выбери действие:</p>
-  <div class="pause-btns">
-    <button id="btn-resume">ПРОДОЛЖИТЬ ЗАЕЗД</button>
-    <button id="btn-reset-car" class="btn-secondary">СБРОСИТЬ МАШИНУ [R]</button>
-    <button id="btn-restart" class="btn-secondary">НАЧАТЬ ЗАЕЗД ЗАНОВО</button>
-    <button id="btn-main-menu" class="btn-secondary">В ГАРАЖ / ГЛАВНОЕ МЕНЮ</button>
-  </div>
+  <h2>ПАУЗА</h2>
+  <p>Заезд приостановлен. Выберите действие:</p>
+  <button id="btn-resume" class="pause-btn primary">ПРОДОЛЖИТЬ ЗАЕЗД [ESC]</button>
+  <button id="btn-reset-car" class="pause-btn">СБРОСИТЬ МАШИНУ [R]</button>
+  <button id="btn-restart" class="pause-btn">НАЧАТЬ ЗАНОВО</button>
+  <button id="btn-main-menu" class="pause-btn danger">В ГЛАВНОЕ МЕНЮ</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
