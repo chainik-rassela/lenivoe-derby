@@ -32,6 +32,14 @@ let menuAnimId = null;
 let previewCarGroup = null;
 let countdownTimer = 0;
 let lastBeepSec = 0;
+const hudRoundBox = document.getElementById('hud-round-box');
+const roundInfoEl = document.getElementById('round-info');
+const hudTimerBox = document.getElementById('hud-timer-box');
+const roundTimerEl = document.getElementById('round-timer');
+
+let currentRound = 1;
+let roundTimeFrames = 0;
+let roundTransition = false;
 
 // --- Инициализация 3D сцены Three.js ---
 const scene = new THREE.Scene();
@@ -495,8 +503,11 @@ function togglePause() {
 function returnToMainMenu() {
   running = false;
   paused = false;
+  roundTransition = false;
   countdownTimer = 0;
   if (countdownEl) countdownEl.classList.add('hidden');
+  if (hudRoundBox) hudRoundBox.classList.add('hidden');
+  if (hudTimerBox) hudTimerBox.classList.add('hidden');
   if (window.SoundFX) SoundFX.update(0, false, false, false);
   pauseMenu.style.display = 'none';
   clearArenaEntities();
@@ -507,6 +518,49 @@ function returnToMainMenu() {
   overlay.style.display = 'flex';
   if (typeof window.updateMenuPreviewCar === 'function') window.updateMenuPreviewCar();
   if (!menuAnimId) menuIdleLoop();
+}
+
+function startFinalRound(survivors) {
+  currentRound = 2;
+  roundTransition = false;
+  if (roundInfoEl) roundInfoEl.textContent = '2 / 2 (ФИНАЛ)';
+  if (hudTimerBox) hudTimerBox.classList.add('hidden');
+
+  particles.forEach(p => scene.remove(p.mesh));
+  particles = [];
+  skidMeshes.forEach(s => scene.remove(s.mesh));
+  skidMeshes = [];
+
+  cars.forEach(c => {
+    if (c.dead) scene.remove(c.mesh.group);
+  });
+  cars = survivors;
+
+  const total = cars.length;
+  cars.forEach((c, idx) => {
+    const angle = (idx / total) * Math.PI * 2 + Math.PI;
+    c.x = Math.cos(angle) * (ARENA.rx * 0.68);
+    c.z = Math.sin(angle) * (ARENA.ry * 0.68);
+    c.vx = 0;
+    c.vz = 0;
+    c.vang = 0;
+    c.ang = Math.atan2(-c.z, -c.x);
+    c.cd = 0;
+    c.invuln = 0;
+    c.aiT = 0;
+    c.aiRev = 0;
+    c.target = null;
+    c.mesh.group.position.set(c.x, 0, c.z);
+    c.mesh.group.rotation.set(0, -c.ang, 0);
+    updateHpSprite(c);
+  });
+
+  countdownTimer = 180;
+  lastBeepSec = 4;
+  if (countdownEl) {
+    countdownEl.classList.remove('hidden', 'go');
+    countdownEl.textContent = 'ФИНАЛ!';
+  }
 }
 
 function updateCar(c) {
@@ -842,12 +896,26 @@ function startGame() {
   shake = 0;
   hitStop = 0;
   paused = false;
+  roundTransition = false;
   pauseMenu.style.display = 'none';
   clearArenaEntities();
 
   const st = window.GameSettings;
+  const isTourney = st.selectedMode === 'tournament';
+  currentRound = 1;
+  roundTimeFrames = isTourney ? 75 * 60 : 0;
+
+  if (hudRoundBox) {
+    hudRoundBox.classList.toggle('hidden', !isTourney);
+    if (roundInfoEl) roundInfoEl.textContent = '1 / 2';
+  }
+  if (hudTimerBox) {
+    hudTimerBox.classList.toggle('hidden', !isTourney);
+    if (roundTimerEl) roundTimerEl.textContent = '75с';
+  }
+
   const clsSpec = CAR_CLASSES[st.selectedClass];
-  hudCarName.textContent = clsSpec.name;
+  hudCarName.textContent = 'ПРОЧНОСТЬ (' + clsSpec.name + ')';
 
   cars.push(makeCar(-110, 0, 0, st.selectedColor, clsSpec.num, true, st.selectedClass));
 
@@ -936,6 +1004,27 @@ function loop() {
       if (window.SoundFX) SoundFX.playBeep(true);
     }
   }
+  const isTourney = window.GameSettings.selectedMode === 'tournament';
+  if (isTourney && currentRound === 1 && countdownTimer === 0 && !roundTransition) {
+    roundTimeFrames--;
+    const secLeft = Math.max(0, Math.ceil(roundTimeFrames / 60));
+    if (roundTimerEl) roundTimerEl.textContent = secLeft + 'с';
+
+    if (roundTimeFrames <= 0) {
+      const survivors = cars.filter(c => !c.dead);
+      if (survivors.length > 1) {
+        roundTransition = true;
+        if (window.SoundFX) SoundFX.playBeep(true);
+        if (countdownEl) {
+          countdownEl.classList.remove('hidden', 'go');
+          countdownEl.textContent = 'В ФИНАЛ!';
+        }
+        setTimeout(() => {
+          if (running) startFinalRound(survivors);
+        }, 1600);
+      }
+    }
+  }
 
   cars.forEach(updateCar);
   checkHits();
@@ -1008,7 +1097,7 @@ function loop() {
     endMatch(false, currentPrize);
     return;
   }
-  if (left === 0) {
+  if (left === 0 && !roundTransition) {
     endMatch(true, currentPrize);
     return;
   }
