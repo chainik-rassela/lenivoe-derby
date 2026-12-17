@@ -10,6 +10,10 @@ body {
   height: 100vh;
 }
 
+.hidden {
+  display: none !important;
+}
+
 #hud {
   position: fixed;
   top: 12px;
@@ -63,32 +67,286 @@ body {
   z-index: 10;
 }
 
-#overlay, #pause-menu {
+/* --- Стартовое меню и Гараж --- */
+#overlay {
   position: fixed;
   inset: 0;
-  background: rgba(12, 10, 8, 0.88);
+  background: rgba(12, 10, 8, 0.68);
+  backdrop-filter: blur(3px);
   display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 20;
+  overflow-y: auto;
+}
+
+.menu-box {
+  width: 880px;
+  max-width: 96vw;
+  background: rgba(24, 19, 15, 0.94);
+  border: 2px solid #7a5c43;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+  padding: 22px 26px;
+}
+
+.menu-header {
+  text-align: center;
+  border-bottom: 1px solid #4a3828;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.subtitle {
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: #a89882;
+  margin-bottom: 4px;
+}
+
+h1 {
+  color: #f39c12;
+  margin: 0;
+  font-size: 34px;
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.result-banner {
+  margin-top: 10px;
+  padding: 8px 14px;
+  background: rgba(44, 36, 29, 0.95);
+  border: 1px solid #f39c12;
+  color: #e8e0d5;
+  font-size: 14px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.menu-panel {
+  background: rgba(16, 13, 10, 0.72);
+  border: 1px solid #4a3828;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #f5b041;
+  letter-spacing: 1px;
+  border-bottom: 1px solid #382a1e;
+  padding-bottom: 6px;
+}
+
+/* Карточки классов авто */
+.class-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.class-card {
+  background: #221b15;
+  border: 1px solid #5c4938;
+  padding: 9px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.class-card:hover {
+  background: #2e251d;
+  border-color: #a89882;
+}
+
+.class-card.active {
+  background: #36291e;
+  border: 2px solid #f39c12;
+}
+
+.c-name {
+  font-size: 12px;
+  font-weight: bold;
+  color: #fff;
+  margin-bottom: 3px;
+}
+
+.c-tag {
+  font-size: 10px;
+  color: #a89882;
+}
+
+/* Шкалы характеристик */
+.stats-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: rgba(28, 22, 17, 0.8);
+  padding: 10px;
+  border: 1px solid #382a1e;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 36px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #c7b8a3;
+}
+
+.stat-row b {
+  text-align: right;
+  color: #f5b041;
+}
+
+.stat-track {
+  height: 8px;
+  background: #14100d;
+  border: 1px solid #4a3828;
+}
+
+.stat-fill {
+  height: 100%;
+  background: #f39c12;
+  transition: width 0.2s ease;
+}
+
+/* Палитра цветов */
+.color-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.row-label {
+  font-size: 12px;
+  color: #a89882;
+}
+
+.color-swatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 30px;
+  height: 26px;
+  min-width: auto;
+  padding: 0;
+  border: 2px solid #4a3828;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.15s;
+}
+
+.swatch:hover {
+  transform: scale(1.08);
+}
+
+.swatch.active {
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px #f39c12;
+}
+
+/* Настройки заезда */
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opt-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.opt-btn {
+  min-width: auto;
+  padding: 8px 6px;
+  font-size: 12px;
+  background: #221b15;
+  border: 1px solid #5c4938;
+  color: #c7b8a3;
+}
+
+.opt-btn:hover {
+  background: #2e251d;
+  border-color: #a89882;
+}
+
+.opt-btn.active {
+  background: #36291e;
+  border: 2px solid #f39c12;
+  color: #fff;
+}
+
+.career-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: #1f1914;
+  border: 1px solid #5c4938;
+}
+
+.btn-rules {
+  min-width: auto;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 12px;
+  background: #2c241d;
+  border: 1px solid #7a5c43;
+  color: #e8e0d5;
+}
+
+.btn-rules:hover {
+  background: #3a2f26;
+  border-color: #f39c12;
+}
+
+.rules-box {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c7b8a3;
+  background: #1a1511;
+  border: 1px solid #4a3828;
+  padding: 9px 11px;
+}
+
+.menu-footer {
+  margin-top: 18px;
+  text-align: center;
+}
+
+.btn-start {
+  width: 100%;
+  max-width: 420px;
+  padding: 15px 36px;
+  font-size: 19px;
+}
+
+/* --- Меню паузы --- */
+#pause-menu {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 10, 8, 0.84);
+  backdrop-filter: blur(4px);
+  display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   padding: 20px;
-  z-index: 20;
-}
-
-#pause-menu {
-  display: none;
-  background: rgba(12, 10, 8, 0.84);
-  backdrop-filter: blur(4px);
   z-index: 30;
-}
-
-h1 {
-  color: #f39c12;
-  margin: 0 0 14px 0;
-  font-size: 40px;
-  letter-spacing: 2px;
-  text-shadow: 2px 2px 0 #000;
 }
 
 p {
