@@ -15,9 +15,11 @@
   <div><span style="color:#a89882;">НА ХОДУ:</span> <b id="alive" style="color:#f5b041;">9 / 9</b></div>
   <div><span style="color:#a89882;">НОКАУТЫ:</span> <b id="kills" style="color:#f5b041;">0</b></div>
   <div><span style="color:#a89882;">БАНК:</span> <b id="bank-hud" style="color:#2ecc71;">$0</b></div>
+  <button id="sound-btn-hud" class="hud-btn">ЗВУК: ВКЛ [M]</button>
   <button id="pause-btn-hud" title="Пауза (ESC)">ПАУЗА [ESC]</button>
 </div>
 
+<div id="countdown" class="countdown hidden">3</div>
 <canvas id="radar" width="220" height="150"></canvas>
 <div id="cam-hint"><b>W A S D</b> — Езда &nbsp;|&nbsp; <b>ПРОБЕЛ</b> — Ручник &nbsp;|&nbsp; <b>C</b> — Камера &nbsp;|&nbsp; <b>R</b> — Сброс авто &nbsp;|&nbsp; <b>ESC</b> — Пауза</div>
 
@@ -144,6 +146,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="sound.js"></script>
 <script src="menu.js"></script>
 <script src="game.js"></script>
 </body>
