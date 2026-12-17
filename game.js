@@ -1157,8 +1157,8 @@ function menuIdleLoop() {
   const cx = Math.cos(menuOrbitAngle) * dist;
   const cz = Math.sin(menuOrbitAngle) * dist;
   // Вектор «вправо» относительно взгляда камеры, чтобы машина всегда оставалась строго в левой части экрана
-  const rightX = Math.sin(menuOrbitAngle);
-  const rightZ = -Math.cos(menuOrbitAngle);
+  const rightX = -Math.sin(menuOrbitAngle);
+  const rightZ = Math.cos(menuOrbitAngle);
 
   camera.position.set(cx, 5.2, cz);
   camera.lookAt(rightX * 3.8, 1.1, rightZ * 3.8);
