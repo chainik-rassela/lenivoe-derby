@@ -960,6 +960,7 @@ function loop() {
 }
 
 document.addEventListener('keydown', e => {
+
   keys[e.code] = true;
   if (e.code === 'Escape' && running) togglePause();
   if (e.code === 'KeyR' && running && !paused) resetPlayerCar();
@@ -967,6 +968,21 @@ document.addEventListener('keydown', e => {
   if (!running && e.code === 'Enter') startGame();
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
+function clearAllKeys() {
+  for (const k in keys) keys[k] = false;
+}
+
+window.addEventListener('blur', () => {
+  clearAllKeys();
+  if (running && !paused) togglePause();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearAllKeys();
+    if (running && !paused) togglePause();
+  }
+});
 
 btn.addEventListener('click', startGame);
 pauseBtnHud.addEventListener('click', togglePause);
