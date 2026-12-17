@@ -29,6 +29,18 @@
   <canvas id="radar" width="220" height="150"></canvas>
   <div id="controls-hint">W A S D / Стрелки — Газ и руль &nbsp;|&nbsp; ПРОБЕЛ — Ручник &nbsp;|&nbsp; C — Камера &nbsp;|&nbsp; R — Сброс авто &nbsp;|&nbsp; ESC — Пауза</div>
 
+  <div id="touch-controls" class="hidden">
+    <div class="touch-left">
+      <button id="t-left" class="t-btn t-steer" aria-label="Влево">◄</button>
+      <button id="t-right" class="t-btn t-steer" aria-label="Вправо">►</button>
+    </div>
+    <div class="touch-right">
+      <button id="t-drift" class="t-btn t-drift">РУЧНИК</button>
+      <button id="t-brake" class="t-btn t-pedal t-brake" aria-label="Тормоз и задний ход">▼<span class="pedal-tag">НАЗАД</span></button>
+      <button id="t-gas" class="t-btn t-pedal t-gas" aria-label="Газ">▲<span class="pedal-tag">ГАЗ</span></button>
+    </div>
+  </div>
+
   <div id="overlay">
     <div class="menu-box">
       <div class="menu-header">
@@ -103,6 +115,11 @@
               <button class="pill active" data-mode="single">ОДИНОЧНЫЙ</button>
               <button class="pill" data-mode="tournament">ТУРНИР (2 РАУНДА • x2.5)</button>
             </div>
+          </div>
+
+          <div class="setting-group" id="mobile-opacity-group">
+            <label>ПРОЗРАЧНОСТЬ СЕНСОРНЫХ КНОПОК: <b id="opacity-val">65%</b></label>
+            <input type="range" id="touch-opacity-slider" class="opacity-slider" min="20" max="100" value="65">
           </div>
 
           <div class="setting-group">
