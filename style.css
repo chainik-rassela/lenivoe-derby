@@ -509,3 +509,163 @@ h1 {
   color: #2ecc71;
   text-shadow: 0 5px 0 #1c1917, 0 0 32px rgba(46, 204, 113, 0.85);
 }
+/* --- Ползунок прозрачности (скрыт на ПК, виден на телефоне) --- */
+#mobile-opacity-group {
+  display: none;
+}
+
+.opacity-slider {
+  width: 100%;
+  accent-color: #f39c12;
+  cursor: pointer;
+  height: 6px;
+  background: #14100d;
+}
+
+/* --- Сенсорное управление (полупрозрачные кнопки) --- */
+#touch-controls {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 12;
+  opacity: var(--touch-opacity, 0.65);
+  transition: opacity 0.15s ease;
+}
+
+.touch-left, .touch-right {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.t-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 16, 13, 0.72);
+  border: 2px solid rgba(243, 156, 18, 0.75);
+  color: #f5b041;
+  font-family: 'Courier New', monospace;
+  font-weight: bold;
+  font-size: 24px;
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.t-btn:active, .t-btn.pressed {
+  background: rgba(243, 156, 18, 0.45);
+  border-color: #ffffff;
+  color: #ffffff;
+  transform: scale(0.95);
+}
+
+.t-steer {
+  width: 74px;
+  height: 74px;
+}
+
+.t-pedal {
+  width: 68px;
+  height: 82px;
+  font-size: 20px;
+}
+
+.pedal-tag {
+  font-size: 10px;
+  margin-top: 3px;
+  letter-spacing: 0.5px;
+}
+
+.t-gas {
+  border-color: rgba(46, 204, 113, 0.85);
+  color: #2ecc71;
+}
+
+.t-brake {
+  border-color: rgba(231, 76, 60, 0.85);
+  color: #e74c3c;
+}
+
+.t-drift {
+  width: 76px;
+  height: 58px;
+  font-size: 12px;
+  align-self: flex-end;
+}
+
+/* --- Адаптация под экраны планшетов и смартфонов --- */
+@media (max-width: 900px), (pointer: coarse) {
+  #controls-hint {
+    display: none;
+  }
+
+  #mobile-opacity-group {
+    display: flex;
+  }
+
+  #hud {
+    top: 6px;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #hp-wrap {
+    width: 115px;
+    height: 12px;
+  }
+
+  .hud-stat {
+    font-size: 12px;
+  }
+
+  .hud-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  #radar {
+    top: 68px;
+    bottom: auto;
+    right: 10px;
+    width: 116px;
+    height: 80px;
+  }
+
+  #overlay {
+    justify-content: center;
+    align-items: flex-start;
+    padding: 10px;
+    background: rgba(12, 10, 8, 0.88);
+  }
+
+  .menu-box {
+    width: 100%;
+    padding: 14px;
+    margin: auto 0;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+
+  .garage-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .primary-btn {
+    padding: 12px 20px;
+    font-size: 16px;
+  }
+}
+
