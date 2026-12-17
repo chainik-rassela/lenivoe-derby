@@ -1,22 +1,79 @@
 const overlay = document.getElementById('overlay');
 const pauseMenu = document.getElementById('pause-menu');
 const titleEl = document.getElementById('title');
-const descEl = document.getElementById('desc');
+const resultBanner = document.getElementById('result-banner');
+const hudCarName = document.getElementById('hud-car-name');
 const hpBar = document.getElementById('hp-bar');
 const hpNum = document.getElementById('hp-num');
 const aliveEl = document.getElementById('alive');
 const killsEl = document.getElementById('kills');
+const bankHud = document.getElementById('bank-hud');
+const menuBank = document.getElementById('menu-bank');
+const menuWins = document.getElementById('menu-wins');
+const prizePreview = document.getElementById('prize-preview');
 const btn = document.getElementById('btn');
 const pauseBtnHud = document.getElementById('pause-btn-hud');
 const btnResume = document.getElementById('btn-resume');
 const btnResetCar = document.getElementById('btn-reset-car');
 const btnRestart = document.getElementById('btn-restart');
 const btnMainMenu = document.getElementById('btn-main-menu');
+const btnRulesToggle = document.getElementById('btn-rules-toggle');
+const rulesBox = document.getElementById('rules-box');
 const radarCanvas = document.getElementById('radar');
 const rctx = radarCanvas.getContext('2d');
 
 const ARENA = { rx: 175, ry: 115 };
 const CAR_W = 4.6, CAR_H = 2.4;
+
+const CAR_CLASSES = {
+  drift: {
+    name: 'КОРЧ #86',
+    num: '86',
+    hp: 175,
+    power: 0.029,
+    steer: 0.052,
+    driftSteer: 0.072,
+    mass: 0.85,
+    dmgMult: 0.90,
+    stats: { hp: 55, spd: 95, hnd: 95, pwr: 55 }
+  },
+  muscle: {
+    name: 'БРАЙАН #77',
+    num: '77',
+    hp: 220,
+    power: 0.025,
+    steer: 0.044,
+    driftSteer: 0.062,
+    mass: 1.0,
+    dmgMult: 1.0,
+    stats: { hp: 72, spd: 75, hnd: 75, pwr: 70 }
+  },
+  tank: {
+    name: 'ТАНК #01',
+    num: '01',
+    hp: 300,
+    power: 0.021,
+    steer: 0.036,
+    driftSteer: 0.052,
+    mass: 1.35,
+    dmgMult: 1.25,
+    stats: { hp: 100, spd: 55, hnd: 52, pwr: 95 }
+  }
+};
+
+const DIFF_CONFIG = {
+  easy:   { gasMult: 0.82, dodgeChance: 0.45, hpMult: 0.85, prizeMult: 0.7 },
+  normal: { gasMult: 1.00, dodgeChance: 0.85, hpMult: 1.00, prizeMult: 1.0 },
+  hard:   { gasMult: 1.15, dodgeChance: 1.00, hpMult: 1.18, prizeMult: 1.5 }
+};
+
+let selectedClass = 'muscle';
+let selectedColor = '#2980b9';
+let selectedDiff = 'normal';
+let selectedCount = 8;
+
+let playerBank = parseInt(localStorage.getItem('wd1990_bank') || '0', 10);
+let playerWins = parseInt(localStorage.getItem('wd1990_wins') || '0', 10);
 
 const keys = {};
 let cars = [];
@@ -28,6 +85,7 @@ let kills = 0;
 let shake = 0;
 let hitStop = 0;
 let camMode = 0;
+let menuOrbitAngle = 0;
 
 // --- Инициализация 3D сцены Three.js ---
 const scene = new THREE.Scene();
@@ -148,7 +206,71 @@ function buildArena3D() {
 
 buildArena3D();
 
-function createCarMesh(colorHex, num, isPlayer) {
+// --- Логика интерфейса стартового гаража ---
+function calcPrize() {
+  const base = 500 + selectedCount * 35;
+  return Math.round((base * DIFF_CONFIG[selectedDiff].prizeMult) / 10) * 10;
+}
+
+function updateMenuUI() {
+  const cls = CAR_CLASSES[selectedClass];
+  document.getElementById('stat-hp').style.width = cls.stats.hp + '%';
+  document.getElementById('val-hp').textContent = cls.hp;
+  document.getElementById('stat-spd').style.width = cls.stats.spd + '%';
+  document.getElementById('val-spd').textContent = cls.stats.spd + '%';
+  document.getElementById('stat-hnd').style.width = cls.stats.hnd + '%';
+  document.getElementById('val-hnd').textContent = cls.stats.hnd + '%';
+  document.getElementById('stat-pwr').style.width = cls.stats.pwr + '%';
+  document.getElementById('val-pwr').textContent = cls.stats.pwr + '%';
+
+  prizePreview.textContent = '$' + calcPrize();
+  menuBank.textContent = '$' + playerBank;
+  menuWins.textContent = playerWins;
+  bankHud.textContent = '$' + playerBank;
+}
+
+document.querySelectorAll('#class-selector .class-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('#class-selector .class-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    selectedClass = card.dataset.class;
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('#color-selector .swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('#color-selector .swatch').forEach(s => s.classList.remove('active'));
+    sw.classList.add('active');
+    selectedColor = sw.dataset.color;
+  });
+});
+
+document.querySelectorAll('#diff-selector .opt-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#diff-selector .opt-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    selectedDiff = b.dataset.diff;
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('#count-selector .opt-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#count-selector .opt-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    selectedCount = parseInt(b.dataset.count, 10);
+    updateMenuUI();
+  });
+});
+
+btnRulesToggle.addEventListener('click', () => {
+  rulesBox.classList.toggle('hidden');
+});
+
+updateMenuUI();
+
+function createCarMesh(colorHex, num, isPlayer, classType) {
   const group = new THREE.Group();
 
   const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
@@ -156,25 +278,34 @@ function createCarMesh(colorHex, num, isPlayer) {
   const glassMat = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
   const bumperMat = new THREE.MeshLambertMaterial({ color: 0x95a5a6 });
 
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.55, 2.3), darkMat);
+  const widthScale = classType === 'tank' ? 1.12 : (classType === 'drift' ? 0.94 : 1.0);
+  const lengthScale = classType === 'tank' ? 1.06 : (classType === 'drift' ? 0.96 : 1.0);
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.5 * lengthScale, 0.55, 2.3 * widthScale), darkMat);
   chassis.position.y = 0.45;
   chassis.castShadow = true;
   group.add(chassis);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.65, 2.25), bodyMat);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.4 * lengthScale, 0.65, 2.25 * widthScale), bodyMat);
   body.position.y = 0.9;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 1.9), bodyMat);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 1.9 * widthScale), bodyMat);
   cabin.position.set(-0.2, 1.48, 0);
   cabin.castShadow = true;
   group.add(cabin);
 
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.45, 1.94), glassMat);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.45, 1.94 * widthScale), glassMat);
   glass.position.set(-0.2, 1.45, 0);
   group.add(glass);
+
+  if (classType === 'drift') {
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 2.15), darkMat);
+    spoiler.position.set(-2.05, 1.38, 0);
+    group.add(spoiler);
+  }
 
   const numCanvas = document.createElement('canvas');
   numCanvas.width = 128; numCanvas.height = 128;
@@ -196,21 +327,22 @@ function createCarMesh(colorHex, num, isPlayer) {
   roofPlate.position.set(-0.2, 1.79, 0);
   group.add(roofPlate);
 
-  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 2.45), bumperMat);
-  frontBumper.position.set(2.3, 0.72, 0);
+  const bumperThick = classType === 'tank' ? 0.55 : 0.35;
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(bumperThick, 0.5, 2.48 * widthScale), bumperMat);
+  frontBumper.position.set(2.3 * lengthScale, 0.72, 0);
   frontBumper.castShadow = true;
   group.add(frontBumper);
 
-  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 2.45), bumperMat);
-  rearBumper.position.set(-2.3, 0.72, 0);
+  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(bumperThick, 0.5, 2.48 * widthScale), bumperMat);
+  rearBumper.position.set(-2.3 * lengthScale, 0.72, 0);
   rearBumper.castShadow = true;
   group.add(rearBumper);
 
   const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
   const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.4), lightMat);
-  hl1.position.set(2.22, 0.95, -0.75);
+  hl1.position.set(2.22 * lengthScale, 0.95, -0.75 * widthScale);
   const hl2 = hl1.clone();
-  hl2.position.z = 0.75;
+  hl2.position.z = 0.75 * widthScale;
   group.add(hl1, hl2);
 
   let hpSprite = null;
@@ -229,10 +361,10 @@ function createCarMesh(colorHex, num, isPlayer) {
   const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14);
   wheelGeo.rotateX(Math.PI / 2);
   const wheelPositions = [
-    [1.45, 0.45, -1.15],
-    [1.45, 0.45, 1.15],
-    [-1.45, 0.45, -1.15],
-    [-1.45, 0.45, 1.15]
+    [1.45 * lengthScale, 0.45, -1.15 * widthScale],
+    [1.45 * lengthScale, 0.45, 1.15 * widthScale],
+    [-1.45 * lengthScale, 0.45, -1.15 * widthScale],
+    [-1.45 * lengthScale, 0.45, 1.15 * widthScale]
   ];
   const wheels = wheelPositions.map(pos => {
     const w = new THREE.Mesh(wheelGeo, darkMat);
@@ -263,7 +395,6 @@ function updateHpSprite(c) {
   tex.needsUpdate = true;
 }
 
-// --- Управление паузой и сбросом машины ---
 function setPaused(state) {
   if (!running) return;
   paused = state;
@@ -310,14 +441,13 @@ function returnToMainMenu() {
   running = false;
   paused = false;
   pauseMenu.style.display = 'none';
-  titleEl.textContent = 'WISCONSIN DERBY 1990 — 3D';
+  titleEl.textContent = 'WISCONSIN DERBY 1990';
   titleEl.style.color = '#f39c12';
-  descEl.innerHTML =
-    'Огромная 3D-арена на 9 машин с усиленными кузовами! Бей соперников <b>бампером или кормой в их бока</b>.<br>' +
-    'Побитые машины уходят в оборону и берегут кузов.<br>' +
-    'Управление: <b>W A S D</b> — езда, <b>ПРОБЕЛ</b> — ручник, <b>C</b> — камера, <b>R</b> — сброс машины, <b>ESC</b> — пауза.';
+  resultBanner.classList.add('hidden');
   btn.textContent = 'ВЫЕХАТЬ НА АРЕНУ';
+  updateMenuUI();
   overlay.style.display = 'flex';
+  requestAnimationFrame(menuBackgroundLoop);
 }
 
 window.addEventListener('keydown', e => {
@@ -331,7 +461,6 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyC' && running) camMode = (camMode + 1) % 2;
   if (e.code === 'KeyR' && running) resetPlayerCar();
-  if (!running && (e.code === 'Enter' || e.code === 'Space')) startGame();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -346,9 +475,14 @@ btnRestart.addEventListener('click', () => {
 });
 btnMainMenu.addEventListener('click', returnToMainMenu);
 
-function makeCar(x, y, ang, color, num, isPlayer, style) {
-  const mesh = createCarMesh(color, num, isPlayer);
-  const maxHp = isPlayer ? 220 : 180;
+function makeCar(x, y, ang, color, num, isPlayer, style, classType) {
+  const cType = classType || 'muscle';
+  const clsSpec = CAR_CLASSES[cType];
+  const diffSpec = DIFF_CONFIG[selectedDiff];
+
+  const mesh = createCarMesh(color, num, isPlayer, cType);
+  const maxHp = isPlayer ? clsSpec.hp : Math.round(180 * diffSpec.hpMult);
+
   const car = {
     x, y, vx: 0, vy: 0, ang, vang: 0,
     roll: 0, pitch: 0,
@@ -356,6 +490,11 @@ function makeCar(x, y, ang, color, num, isPlayer, style) {
     style: style || 'balanced',
     hp: maxHp,
     maxHp: maxHp,
+    basePower: isPlayer ? clsSpec.power : (0.021 * diffSpec.gasMult),
+    steerRate: isPlayer ? clsSpec.steer : 0.044,
+    driftSteerRate: isPlayer ? clsSpec.driftSteer : 0.062,
+    mass: isPlayer ? clsSpec.mass : 1.0,
+    dmgMult: isPlayer ? clsSpec.dmgMult : 1.0,
     dead: false, cd: 0,
     aiT: 0, aiRev: 0, aiTurn: 0.8,
     target: null,
@@ -426,6 +565,7 @@ function computeAI(c) {
   const aliveEnemies = cars.filter(x => !x.dead && x !== c);
   if (aliveEnemies.length === 0) return { gas: 0, turn: 0, drift: false };
 
+  const diffSpec = DIFF_CONFIG[selectedDiff];
   const hpRatio = c.hp / c.maxHp;
   const isLowHp = hpRatio < 0.48;
   const isCriticalHp = hpRatio < 0.28;
@@ -436,30 +576,32 @@ function computeAI(c) {
   const detectRadius = isLowHp ? 55 : 32;
   const lookAheadFrames = isLowHp ? 60 : 36;
 
-  for (const e of aliveEnemies) {
-    const dx = c.x - e.x, dy = c.y - e.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > detectRadius) continue;
+  if (Math.random() < diffSpec.dodgeChance) {
+    for (const e of aliveEnemies) {
+      const dx = c.x - e.x, dy = c.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > detectRadius) continue;
 
-    const eSpd = Math.hypot(e.vx, e.vy);
-    if (eSpd < 0.16) continue;
+      const eSpd = Math.hypot(e.vx, e.vy);
+      if (eSpd < 0.16) continue;
 
-    const nx = dx / dist, ny = dy / dist;
-    const closing = (e.vx - c.vx) * nx + (e.vy - c.vy) * ny;
-    if (closing <= 0.10) continue;
+      const nx = dx / dist, ny = dy / dist;
+      const closing = (e.vx - c.vx) * nx + (e.vy - c.vy) * ny;
+      if (closing <= 0.10) continue;
 
-    const eAim = Math.cos(e.ang) * nx + Math.sin(e.ang) * ny;
-    const mySideExposure = Math.abs(-Math.sin(c.ang) * nx + Math.cos(c.ang) * ny);
-    const isHeadOn = (Math.cos(c.ang) * -nx + Math.sin(c.ang) * -ny) > 0.65 && eAim > 0.70;
+      const eAim = Math.cos(e.ang) * nx + Math.sin(e.ang) * ny;
+      const mySideExposure = Math.abs(-Math.sin(c.ang) * nx + Math.cos(c.ang) * ny);
+      const isHeadOn = (Math.cos(c.ang) * -nx + Math.sin(c.ang) * -ny) > 0.65 && eAim > 0.70;
 
-    const shouldDodge = isLowHp
-      ? (eAim > 0.62 && dist < 48)
-      : ((eAim > 0.80 && mySideExposure > 0.60) || (isHeadOn && (c.style === 'survivor' || e.hp > c.hp + 25)));
+      const shouldDodge = isLowHp
+        ? (eAim > 0.62 && dist < 48)
+        : ((eAim > 0.80 && mySideExposure > 0.60) || (isHeadOn && (c.style === 'survivor' || e.hp > c.hp + 25)));
 
-    const tti = dist / closing;
-    if (shouldDodge && tti < lookAheadFrames && tti < minThreatTime) {
-      minThreatTime = tti;
-      threat = e;
+      const tti = dist / closing;
+      if (shouldDodge && tti < lookAheadFrames && tti < minThreatTime) {
+        minThreatTime = tti;
+        threat = e;
+      }
     }
   }
 
@@ -622,8 +764,7 @@ function updateCar(c) {
   const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
   const rx = -fy, ry = fx;
 
-  const basePower = c.isPlayer ? 0.025 : 0.022;
-  const power = basePower * (0.6 + 0.4 * (c.hp / c.maxHp));
+  const power = c.basePower * (0.6 + 0.4 * (c.hp / c.maxHp));
   c.vx += fx * gas * power;
   c.vy += fy * gas * power;
 
@@ -639,7 +780,7 @@ function updateCar(c) {
   const spd = Math.hypot(c.vx, c.vy);
   if (spd > 0.025) {
     const dir = fSpd >= -0.015 ? 1 : -1;
-    const steerRate = drift ? 0.062 : 0.044;
+    const steerRate = drift ? c.driftSteerRate : c.steerRate;
     const pull = (c.hp < c.maxHp * 0.4 && gas > 0) ? c.driftBias : 0;
     c.ang += (turn * steerRate * Math.min(1, spd / 0.16) * dir) + pull;
   }
@@ -714,7 +855,7 @@ function checkHits() {
   for (let i = 0; i < cars.length; i++) {
     for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 6.5) continue;
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 6.8) continue;
 
       const axes = [...getAxes(a), ...getAxes(b)];
       let minOverlap = Infinity;
@@ -736,18 +877,24 @@ function checkHits() {
         const sign = (dx * mtv.x + dy * mtv.y) >= 0 ? 1 : -1;
         const nx = mtv.x * sign, ny = mtv.y * sign;
 
-        a.x -= nx * minOverlap * 0.5;
-        a.y -= ny * minOverlap * 0.5;
-        b.x += nx * minOverlap * 0.5;
-        b.y += ny * minOverlap * 0.5;
+        const totalMass = a.mass + b.mass;
+        const ratioA = b.mass / totalMass;
+        const ratioB = a.mass / totalMass;
+
+        a.x -= nx * minOverlap * ratioA;
+        a.y -= ny * minOverlap * ratioA;
+        b.x += nx * minOverlap * ratioB;
+        b.y += ny * minOverlap * ratioB;
 
         const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
         const rv = -(rvx * nx + rvy * ny);
 
         if (rv > 0) {
           const impulse = rv * 0.72;
-          a.vx -= nx * impulse; a.vy -= ny * impulse;
-          b.vx += nx * impulse; b.vy += ny * impulse;
+          a.vx -= nx * impulse * (2 * ratioA);
+          a.vy -= ny * impulse * (2 * ratioA);
+          b.vx += nx * impulse * (2 * ratioB);
+          b.vy += ny * impulse * (2 * ratioB);
 
           const cx = (a.x + b.x) * 0.5, cy = (a.y + b.y) * 0.5;
           const torqueA = ((cx - a.x) * ny - (cy - a.y) * nx) * impulse * 0.038;
@@ -767,18 +914,18 @@ function checkHits() {
 
             const af = Math.cos(a.ang) * nx + Math.sin(a.ang) * ny;
             const bf = -(Math.cos(b.ang) * nx + Math.sin(b.ang) * ny);
-            const dmg = rv * 48;
+            const baseDmg = rv * 48;
 
             if (!a.dead && a.cd === 0) {
               const multA = Math.abs(af) > 0.65 ? 0.5 : 1.4;
-              const dA = Math.round(dmg * multA);
+              const dA = Math.round(baseDmg * multA * b.dmgMult);
               a.hp = Math.max(0, a.hp - dA);
               a.cd = 12;
               updateHpSprite(a);
             }
             if (!b.dead && b.cd === 0) {
               const multB = Math.abs(bf) > 0.65 ? 0.5 : 1.4;
-              const dB = Math.round(dmg * multB);
+              const dB = Math.round(baseDmg * multB * a.dmgMult);
               b.hp = Math.max(0, b.hp - dB);
               b.cd = 12;
               updateHpSprite(b);
@@ -852,24 +999,39 @@ function startGame() {
   particles = [];
   skidMeshes = [];
 
-  const spawnList = [
-    { a: Math.PI,        r: 0.78, color: '#2980b9', num: '77', player: true,  style: 'player' },
-    { a: 0,              r: 0.78, color: '#c0392b', num: '13', player: false, style: 'hunter' },
-    { a: Math.PI * 0.25, r: 0.76, color: '#d4ac0d', num: '42', player: false, style: 'survivor' },
-    { a: Math.PI * 0.5,  r: 0.78, color: '#27ae60', num: '88', player: false, style: 'balanced' },
-    { a: Math.PI * 0.75, r: 0.76, color: '#8e44ad', num: '09', player: false, style: 'survivor' },
-    { a: -Math.PI * 0.75,r: 0.76, color: '#d35400', num: '54', player: false, style: 'hunter' },
-    { a: -Math.PI * 0.5, r: 0.78, color: '#16a085', num: '21', player: false, style: 'balanced' },
-    { a: -Math.PI * 0.25,r: 0.76, color: '#e84393', num: '66', player: false, style: 'survivor' },
-    { a: 0.12,           r: 0.35, color: '#f39c12', num: '99', player: false, style: 'balanced' }
+  const clsSpec = CAR_CLASSES[selectedClass];
+  hudCarName.textContent = clsSpec.name;
+
+  // Игрок
+  const px = -ARENA.rx * 0.78;
+  const py = 0;
+  cars.push(makeCar(px, py, 0, selectedColor, clsSpec.num, true, 'player', selectedClass));
+
+  // Динамическая расстановка соперников
+  const enemyPalette = [
+    { color: '#c0392b', num: '13', style: 'hunter' },
+    { color: '#d4ac0d', num: '42', style: 'survivor' },
+    { color: '#27ae60', num: '88', style: 'balanced' },
+    { color: '#8e44ad', num: '09', style: 'survivor' },
+    { color: '#d35400', num: '54', style: 'hunter' },
+    { color: '#16a085', num: '21', style: 'balanced' },
+    { color: '#e84393', num: '66', style: 'survivor' },
+    { color: '#f39c12', num: '99', style: 'balanced' },
+    { color: '#7f8c8d', num: '34', style: 'hunter' },
+    { color: '#2ecc71', num: '17', style: 'balanced' },
+    { color: '#e74c3c', num: '05', style: 'hunter' }
   ];
 
-  cars = spawnList.map(s => {
-    const x = Math.cos(s.a) * ARENA.rx * s.r;
-    const y = Math.sin(s.a) * ARENA.ry * s.r;
-    const ang = Math.atan2(-y, -x);
-    return makeCar(x, y, ang, s.color, s.num, s.player, s.style);
-  });
+  for (let i = 0; i < selectedCount; i++) {
+    const preset = enemyPalette[i % enemyPalette.length];
+    const frac = (i + 1) / (selectedCount + 1);
+    const angle = -Math.PI * 0.85 + frac * Math.PI * 1.7;
+    const rad = (i % 3 === 2 && selectedCount > 8) ? 0.45 : 0.78;
+    const ex = Math.cos(angle) * ARENA.rx * rad;
+    const ey = Math.sin(angle) * ARENA.ry * rad;
+    const eAng = Math.atan2(-ey, -ex);
+    cars.push(makeCar(ex, ey, eAng, preset.color, preset.num, false, preset.style, 'muscle'));
+  }
 
   const p = cars[0];
   camPos.set(p.x - Math.cos(p.ang) * 14.5, 6.2, p.y - Math.sin(p.ang) * 14.5);
@@ -952,25 +1114,50 @@ function loop() {
 
   if (p.dead) {
     running = false;
+    const prize = calcPrize();
     titleEl.textContent = 'КУЗОВ В ХЛАМ!';
     titleEl.style.color = '#e74c3c';
-    descEl.innerHTML = 'Твоя машина заглохла и уезжает в утиль.<br>Призовые <b>$750</b> достались другому.';
+    resultBanner.innerHTML = 'Твоя машина заглохла и уезжает в утиль (нокаутов: <b>' + kills + '</b>). Призовые <b>$' + prize + '</b> достались другому.';
+    resultBanner.classList.remove('hidden');
     btn.textContent = 'ВЫЕХАТЬ СНОВА';
+    updateMenuUI();
     overlay.style.display = 'flex';
+    requestAnimationFrame(menuBackgroundLoop);
     return;
   }
   if (left === 0) {
     running = false;
+    const prize = calcPrize();
+    playerBank += prize;
+    playerWins += 1;
+    localStorage.setItem('wd1990_bank', playerBank);
+    localStorage.setItem('wd1990_wins', playerWins);
+
     titleEl.textContent = 'ПОБЕДА В ДЕРБИ!';
     titleEl.style.color = '#2ecc71';
-    descEl.textContent = 'Ты остался последним на ходу (нокаутов: ' + kills + ')! Забирай $750 в Minecraft.';
+    resultBanner.innerHTML = 'Ты остался последним на ходу (нокаутов: <b>' + kills + '</b>)! Зачислено <b>+$' + prize + '</b> в банк.';
+    resultBanner.classList.remove('hidden');
     btn.textContent = 'СЫГРАТЬ ЕЩЁ';
+    updateMenuUI();
     overlay.style.display = 'flex';
+    requestAnimationFrame(menuBackgroundLoop);
     return;
   }
   requestAnimationFrame(loop);
 }
 
-camera.position.set(0, 105, 160);
-camera.lookAt(0, 0, 0);
-renderer.render(scene, camera);
+// Плавный облёт 3D-арены камерой на фоне главного меню
+function menuBackgroundLoop() {
+  if (running) return;
+  menuOrbitAngle += 0.0025;
+  camera.position.set(
+    Math.cos(menuOrbitAngle) * 165,
+    78,
+    Math.sin(menuOrbitAngle) * 165
+  );
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(menuBackgroundLoop);
+}
+
+requestAnimationFrame(menuBackgroundLoop);
