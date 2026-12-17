@@ -61,6 +61,7 @@ window.GameSettings = {
   selectedClass: 'muscle',
   selectedColor: '#2980b9',
   selectedMode: 'single',
+  selectedSeason: 'summer',
   selectedDiff: 'normal',
   selectedCount: 8,
   playerBank: parseInt(safeStorage.get('wd1990_bank', '0'), 10) || 0,
@@ -133,6 +134,18 @@ document.querySelectorAll('#mode-list .pill').forEach(b => {
   });
 });
 
+document.querySelectorAll('#season-list .pill').forEach(b => {
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('#season-list .pill').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    window.GameSettings.selectedSeason = b.dataset.season;
+    if (typeof window.applySeasonTheme === 'function') {
+      window.applySeasonTheme(window.GameSettings.selectedSeason);
+    }
+  });
+});
+
 document.querySelectorAll('#diff-list .pill').forEach(b => {
   b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -154,4 +167,3 @@ document.querySelectorAll('#count-list .pill').forEach(b => {
 });
 
 updateMenuUI();
-
