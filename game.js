@@ -47,15 +47,19 @@ scene.background = new THREE.Color(0x1f2b19);
 scene.fog = new THREE.Fog(0x1f2b19, 170, 420);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 600);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 850;
+
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.75 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isMobileDevice ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.75 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
@@ -65,8 +69,9 @@ scene.add(hemiLight);
 const dirLight = new THREE.DirectionalLight(0xfff2d6, 0.95);
 dirLight.position.set(100, 160, 80);
 dirLight.castShadow = true;
-dirLight.shadow.mapSize.width = 2048;
-dirLight.shadow.mapSize.height = 2048;
+const shadowRes = isMobileDevice ? 512 : 2048;
+dirLight.shadow.mapSize.width = shadowRes;
+dirLight.shadow.mapSize.height = shadowRes;
 dirLight.shadow.camera.near = 10;
 dirLight.shadow.camera.far = 420;
 const dCam = 200;
@@ -1318,77 +1323,3 @@ function menuIdleLoop() {
 }
 
 menuIdleLoop();
-// --- Автоопределение устройства (ПК / Телефон) и мультитач-управление ---
-const touchControls = document.getElementById('touch-controls');
-const mobileOpacityGroup = document.getElementById('mobile-opacity-group');
-const opacitySlider = document.getElementById('touch-opacity-slider');
-const opacityValEl = document.getElementById('opacity-val');
-
-function detectTouchDevice() {
-  const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-  const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  const mobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  return (hasTouch && coarsePointer) || mobileUA || window.innerWidth <= 850;
-}
-
-function applyTouchOpacity(percent) {
-  const val = Math.max(20, Math.min(100, parseInt(percent, 10) || 65));
-  if (touchControls) {
-    touchControls.style.setProperty('--touch-opacity', (val / 100).toFixed(2));
-  }
-  if (opacityValEl) opacityValEl.textContent = val + '%';
-  if (opacitySlider) opacitySlider.value = val;
-  if (typeof safeStorage !== 'undefined') {
-    safeStorage.set('wd1990_touch_opacity', val);
-  }
-}
-
-const savedOpacity = (typeof safeStorage !== 'undefined') ? safeStorage.get('wd1990_touch_opacity', '65') : '65';
-applyTouchOpacity(savedOpacity);
-
-if (opacitySlider) {
-  opacitySlider.addEventListener('input', (e) => {
-    applyTouchOpacity(e.target.value);
-  });
-}
-
-function updateTouchVisibility() {
-  const isTouch = detectTouchDevice();
-  if (mobileOpacityGroup) {
-    mobileOpacityGroup.style.display = isTouch ? 'flex' : 'none';
-  }
-  if (!touchControls) return;
-  const showButtons = running && !paused && isTouch;
-  touchControls.classList.toggle('hidden', !showButtons);
-}
-
-function bindTouchButton(btnId, keyCode) {
-  const el = document.getElementById(btnId);
-  if (!el) return;
-  const press = (e) => {
-    e.preventDefault();
-    keys[keyCode] = true;
-    el.classList.add('pressed');
-  };
-  const release = (e) => {
-    e.preventDefault();
-    keys[keyCode] = false;
-    el.classList.remove('pressed');
-  };
-  el.addEventListener('touchstart', press, { passive: false });
-  el.addEventListener('touchend', release, { passive: false });
-  el.addEventListener('touchcancel', release, { passive: false });
-  el.addEventListener('mousedown', press);
-  el.addEventListener('mouseup', release);
-  el.addEventListener('mouseleave', release);
-}
-
-bindTouchButton('t-left', 'ArrowLeft');
-bindTouchButton('t-right', 'ArrowRight');
-bindTouchButton('t-gas', 'ArrowUp');
-bindTouchButton('t-brake', 'ArrowDown');
-bindTouchButton('t-drift', 'Space');
-
-window.addEventListener('resize', updateTouchVisibility);
-updateTouchVisibility();
-setInterval(updateTouchVisibility, 200);
