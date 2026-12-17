@@ -18,37 +18,34 @@ const safeStorage = {
 // --- Характеристики классов машин ---
 const CAR_CLASSES = {
   drift: {
-    name: 'КОРЧ #86',
+    name: 'ДРИФТ-КОРЧ #86',
     num: '86',
     hp: 175,
     power: 0.029,
     steer: 0.052,
     driftSteer: 0.072,
     mass: 0.85,
-    dmgMult: 0.90,
-    stats: { hp: 55, spd: 95, hnd: 95, pwr: 55 }
+    dmgMult: 0.90
   },
   muscle: {
-    name: 'БРАЙАН #77',
+    name: 'МАСЛКАР #77',
     num: '77',
     hp: 220,
     power: 0.025,
     steer: 0.044,
     driftSteer: 0.062,
     mass: 1.0,
-    dmgMult: 1.0,
-    stats: { hp: 72, spd: 75, hnd: 75, pwr: 70 }
+    dmgMult: 1.0
   },
   tank: {
-    name: 'ТАНК #01',
+    name: 'БРОНЕТАНК #01',
     num: '01',
     hp: 300,
     power: 0.021,
     steer: 0.036,
     driftSteer: 0.052,
     mass: 1.35,
-    dmgMult: 1.25,
-    stats: { hp: 100, spd: 55, hnd: 52, pwr: 95 }
+    dmgMult: 1.25
   }
 };
 
@@ -63,6 +60,7 @@ const DIFF_CONFIG = {
 window.GameSettings = {
   selectedClass: 'muscle',
   selectedColor: '#2980b9',
+  selectedMode: 'single',
   selectedDiff: 'normal',
   selectedCount: 8,
   playerBank: parseInt(safeStorage.get('wd1990_bank', '0'), 10) || 0,
@@ -72,36 +70,25 @@ window.GameSettings = {
 const overlay = document.getElementById('overlay');
 const titleEl = document.getElementById('title');
 const resultBanner = document.getElementById('result-banner');
-const bankHud = document.getElementById('bank-hud');
+const bankVal = document.getElementById('bank-val');
 const menuBank = document.getElementById('menu-bank');
 const menuWins = document.getElementById('menu-wins');
-const prizePreview = document.getElementById('prize-preview');
+const prizePreviewVal = document.getElementById('prize-preview-val');
 const btn = document.getElementById('btn');
-const btnRulesToggle = document.getElementById('btn-rules-toggle');
-const rulesBox = document.getElementById('rules-box');
 
 function calcPrize() {
   const base = 500 + window.GameSettings.selectedCount * 35;
-  return Math.round((base * DIFF_CONFIG[window.GameSettings.selectedDiff].prizeMult) / 10) * 10;
+  const diffMult = DIFF_CONFIG[window.GameSettings.selectedDiff].prizeMult;
+  const modeMult = window.GameSettings.selectedMode === 'tournament' ? 2.5 : 1.0;
+  return Math.round((base * diffMult * modeMult) / 10) * 10;
 }
 
 function updateMenuUI() {
-  const cls = CAR_CLASSES[window.GameSettings.selectedClass];
-  document.getElementById('stat-hp').style.width = cls.stats.hp + '%';
-  document.getElementById('val-hp').textContent = cls.hp;
-  document.getElementById('stat-spd').style.width = cls.stats.spd + '%';
-  document.getElementById('val-spd').textContent = cls.stats.spd + '%';
-  document.getElementById('stat-hnd').style.width = cls.stats.hnd + '%';
-  document.getElementById('val-hnd').textContent = cls.stats.hnd + '%';
-  document.getElementById('stat-pwr').style.width = cls.stats.pwr + '%';
-  document.getElementById('val-pwr').textContent = cls.stats.pwr + '%';
+  if (prizePreviewVal) prizePreviewVal.textContent = '$' + calcPrize();
+  if (menuBank) menuBank.textContent = '$' + window.GameSettings.playerBank;
+  if (menuWins) menuWins.textContent = window.GameSettings.playerWins;
+  if (bankVal) bankVal.textContent = '$' + window.GameSettings.playerBank;
 
-  prizePreview.textContent = '$' + calcPrize();
-  menuBank.textContent = '$' + window.GameSettings.playerBank;
-  menuWins.textContent = window.GameSettings.playerWins;
-  bankHud.textContent = '$' + window.GameSettings.playerBank;
-
-  // Если в game.js подключено 3D-превью машины в меню — обновляем модельку сразу
   if (typeof window.updateMenuPreviewCar === 'function') {
     window.updateMenuPreviewCar();
   }
@@ -116,51 +103,55 @@ function saveCareerProgress(prizeWon) {
 }
 
 // --- Обработчики кнопок гаража ---
-document.querySelectorAll('#class-selector .class-card').forEach(card => {
+document.querySelectorAll('#class-list .class-card').forEach(card => {
   card.addEventListener('click', (e) => {
     e.stopPropagation();
-    document.querySelectorAll('#class-selector .class-card').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('#class-list .class-card').forEach(c => c.classList.remove('active'));
     card.classList.add('active');
     window.GameSettings.selectedClass = card.dataset.class;
     updateMenuUI();
   });
 });
 
-document.querySelectorAll('#color-selector .swatch').forEach(sw => {
+document.querySelectorAll('#color-list .color-swatch').forEach(sw => {
   sw.addEventListener('click', (e) => {
     e.stopPropagation();
-    document.querySelectorAll('#color-selector .swatch').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('#color-list .color-swatch').forEach(s => s.classList.remove('active'));
     sw.classList.add('active');
     window.GameSettings.selectedColor = sw.dataset.color;
     updateMenuUI();
   });
 });
 
-document.querySelectorAll('#diff-selector .opt-btn').forEach(b => {
+document.querySelectorAll('#mode-list .pill').forEach(b => {
   b.addEventListener('click', (e) => {
     e.stopPropagation();
-    document.querySelectorAll('#diff-selector .opt-btn').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('#mode-list .pill').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    window.GameSettings.selectedMode = b.dataset.mode;
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('#diff-list .pill').forEach(b => {
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('#diff-list .pill').forEach(x => x.classList.remove('active'));
     b.classList.add('active');
     window.GameSettings.selectedDiff = b.dataset.diff;
     updateMenuUI();
   });
 });
 
-document.querySelectorAll('#count-selector .opt-btn').forEach(b => {
+document.querySelectorAll('#count-list .pill').forEach(b => {
   b.addEventListener('click', (e) => {
     e.stopPropagation();
-    document.querySelectorAll('#count-selector .opt-btn').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('#count-list .pill').forEach(x => x.classList.remove('active'));
     b.classList.add('active');
     window.GameSettings.selectedCount = parseInt(b.dataset.count, 10);
     updateMenuUI();
   });
 });
 
-if (btnRulesToggle && rulesBox) {
-  btnRulesToggle.addEventListener('click', (e) => {
-    e.stopPropagation();
-    rulesBox.classList.toggle('hidden');
-  });
-}
-
 updateMenuUI();
+
