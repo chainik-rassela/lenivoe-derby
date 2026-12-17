@@ -1,3 +1,20 @@
+// --- Безопасное хранилище (работает даже при запуске с локального диска file://) ---
+const safeStorage = {
+  get(key, fallback) {
+    try {
+      const val = window.localStorage.getItem(key);
+      return val !== null ? val : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    try {
+      window.localStorage.setItem(key, String(value));
+    } catch (e) {}
+  }
+};
+
 const overlay = document.getElementById('overlay');
 const pauseMenu = document.getElementById('pause-menu');
 const titleEl = document.getElementById('title');
@@ -72,8 +89,8 @@ let selectedColor = '#2980b9';
 let selectedDiff = 'normal';
 let selectedCount = 8;
 
-let playerBank = parseInt(localStorage.getItem('wd1990_bank') || '0', 10);
-let playerWins = parseInt(localStorage.getItem('wd1990_wins') || '0', 10);
+let playerBank = parseInt(safeStorage.get('wd1990_bank', '0'), 10) || 0;
+let playerWins = parseInt(safeStorage.get('wd1990_wins', '0'), 10) || 0;
 
 const keys = {};
 let cars = [];
@@ -86,6 +103,78 @@ let shake = 0;
 let hitStop = 0;
 let camMode = 0;
 let menuOrbitAngle = 0;
+let menuAnimId = null;
+
+// --- Логика интерфейса стартового гаража (инициализируем ДО 3D, чтобы кнопки работали всегда) ---
+function calcPrize() {
+  const base = 500 + selectedCount * 35;
+  return Math.round((base * DIFF_CONFIG[selectedDiff].prizeMult) / 10) * 10;
+}
+
+function updateMenuUI() {
+  const cls = CAR_CLASSES[selectedClass];
+  document.getElementById('stat-hp').style.width = cls.stats.hp + '%';
+  document.getElementById('val-hp').textContent = cls.hp;
+  document.getElementById('stat-spd').style.width = cls.stats.spd + '%';
+  document.getElementById('val-spd').textContent = cls.stats.spd + '%';
+  document.getElementById('stat-hnd').style.width = cls.stats.hnd + '%';
+  document.getElementById('val-hnd').textContent = cls.stats.hnd + '%';
+  document.getElementById('stat-pwr').style.width = cls.stats.pwr + '%';
+  document.getElementById('val-pwr').textContent = cls.stats.pwr + '%';
+
+  prizePreview.textContent = '$' + calcPrize();
+  menuBank.textContent = '$' + playerBank;
+  menuWins.textContent = playerWins;
+  bankHud.textContent = '$' + playerBank;
+}
+
+document.querySelectorAll('#class-selector .class-card').forEach(card => {
+  card.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('#class-selector .class-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    selectedClass = card.dataset.class;
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('#color-selector .swatch').forEach(sw => {
+  sw.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('#color-selector .swatch').forEach(s => s.classList.remove('active'));
+    sw.classList.add('active');
+    selectedColor = sw.dataset.color;
+  });
+});
+
+document.querySelectorAll('#diff-selector .opt-btn').forEach(b => {
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('#diff-selector .opt-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    selectedDiff = b.dataset.diff;
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('#count-selector .opt-btn').forEach(b => {
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('#count-selector .opt-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    selectedCount = parseInt(b.dataset.count, 10);
+    updateMenuUI();
+  });
+});
+
+if (btnRulesToggle && rulesBox) {
+  btnRulesToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    rulesBox.classList.toggle('hidden');
+  });
+}
+
+updateMenuUI();
 
 // --- Инициализация 3D сцены Three.js ---
 const scene = new THREE.Scene();
@@ -205,70 +294,6 @@ function buildArena3D() {
 }
 
 buildArena3D();
-
-// --- Логика интерфейса стартового гаража ---
-function calcPrize() {
-  const base = 500 + selectedCount * 35;
-  return Math.round((base * DIFF_CONFIG[selectedDiff].prizeMult) / 10) * 10;
-}
-
-function updateMenuUI() {
-  const cls = CAR_CLASSES[selectedClass];
-  document.getElementById('stat-hp').style.width = cls.stats.hp + '%';
-  document.getElementById('val-hp').textContent = cls.hp;
-  document.getElementById('stat-spd').style.width = cls.stats.spd + '%';
-  document.getElementById('val-spd').textContent = cls.stats.spd + '%';
-  document.getElementById('stat-hnd').style.width = cls.stats.hnd + '%';
-  document.getElementById('val-hnd').textContent = cls.stats.hnd + '%';
-  document.getElementById('stat-pwr').style.width = cls.stats.pwr + '%';
-  document.getElementById('val-pwr').textContent = cls.stats.pwr + '%';
-
-  prizePreview.textContent = '$' + calcPrize();
-  menuBank.textContent = '$' + playerBank;
-  menuWins.textContent = playerWins;
-  bankHud.textContent = '$' + playerBank;
-}
-
-document.querySelectorAll('#class-selector .class-card').forEach(card => {
-  card.addEventListener('click', () => {
-    document.querySelectorAll('#class-selector .class-card').forEach(c => c.classList.remove('active'));
-    card.classList.add('active');
-    selectedClass = card.dataset.class;
-    updateMenuUI();
-  });
-});
-
-document.querySelectorAll('#color-selector .swatch').forEach(sw => {
-  sw.addEventListener('click', () => {
-    document.querySelectorAll('#color-selector .swatch').forEach(s => s.classList.remove('active'));
-    sw.classList.add('active');
-    selectedColor = sw.dataset.color;
-  });
-});
-
-document.querySelectorAll('#diff-selector .opt-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    document.querySelectorAll('#diff-selector .opt-btn').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    selectedDiff = b.dataset.diff;
-    updateMenuUI();
-  });
-});
-
-document.querySelectorAll('#count-selector .opt-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    document.querySelectorAll('#count-selector .opt-btn').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    selectedCount = parseInt(b.dataset.count, 10);
-    updateMenuUI();
-  });
-});
-
-btnRulesToggle.addEventListener('click', () => {
-  rulesBox.classList.toggle('hidden');
-});
-
-updateMenuUI();
 
 function createCarMesh(colorHex, num, isPlayer, classType) {
   const group = new THREE.Group();
@@ -395,6 +420,39 @@ function updateHpSprite(c) {
   tex.needsUpdate = true;
 }
 
+function showMainMenu(mode, bannerHtml) {
+  running = false;
+  paused = false;
+  pauseMenu.style.display = 'none';
+
+  for (const k in keys) keys[k] = false;
+
+  if (mode === 'win') {
+    titleEl.textContent = 'ПОБЕДА В ДЕРБИ!';
+    titleEl.style.color = '#2ecc71';
+    resultBanner.innerHTML = bannerHtml;
+    resultBanner.classList.remove('hidden');
+    btn.textContent = 'СЫГРАТЬ ЕЩЁ';
+  } else if (mode === 'lose') {
+    titleEl.textContent = 'КУЗОВ В ХЛАМ!';
+    titleEl.style.color = '#e74c3c';
+    resultBanner.innerHTML = bannerHtml;
+    resultBanner.classList.remove('hidden');
+    btn.textContent = 'ВЫЕХАТЬ СНОВА';
+  } else {
+    titleEl.textContent = 'WISCONSIN DERBY 1990';
+    titleEl.style.color = '#f39c12';
+    resultBanner.classList.add('hidden');
+    btn.textContent = 'ВЫЕХАТЬ НА АРЕНУ';
+  }
+
+  updateMenuUI();
+  overlay.style.display = 'flex';
+  if (!menuAnimId) {
+    menuAnimId = requestAnimationFrame(menuBackgroundLoop);
+  }
+}
+
 function setPaused(state) {
   if (!running) return;
   paused = state;
@@ -437,30 +495,17 @@ function resetPlayerCar() {
   if (paused) setPaused(false);
 }
 
-function returnToMainMenu() {
-  running = false;
-  paused = false;
-  pauseMenu.style.display = 'none';
-  titleEl.textContent = 'WISCONSIN DERBY 1990';
-  titleEl.style.color = '#f39c12';
-  resultBanner.classList.add('hidden');
-  btn.textContent = 'ВЫЕХАТЬ НА АРЕНУ';
-  updateMenuUI();
-  overlay.style.display = 'flex';
-  requestAnimationFrame(menuBackgroundLoop);
-}
-
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && running) {
     e.preventDefault();
     setPaused(!paused);
     return;
   }
-  if (paused) return;
+  if (!running || paused) return;
 
   keys[e.code] = true;
-  if (e.code === 'KeyC' && running) camMode = (camMode + 1) % 2;
-  if (e.code === 'KeyR' && running) resetPlayerCar();
+  if (e.code === 'KeyC') camMode = (camMode + 1) % 2;
+  if (e.code === 'KeyR') resetPlayerCar();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -473,7 +518,7 @@ btnRestart.addEventListener('click', () => {
   pauseMenu.style.display = 'none';
   startGame();
 });
-btnMainMenu.addEventListener('click', returnToMainMenu);
+btnMainMenu.addEventListener('click', () => showMainMenu('default'));
 
 function makeCar(x, y, ang, color, num, isPlayer, style, classType) {
   const cType = classType || 'muscle';
@@ -986,11 +1031,17 @@ function drawRadar() {
 }
 
 function startGame() {
+  if (menuAnimId) {
+    cancelAnimationFrame(menuAnimId);
+    menuAnimId = null;
+  }
+
   kills = 0;
   shake = 0;
   hitStop = 0;
   paused = false;
   pauseMenu.style.display = 'none';
+  for (const k in keys) keys[k] = false;
 
   cars.forEach(c => scene.remove(c.mesh.group));
   particles.forEach(p => scene.remove(p.mesh));
@@ -1113,34 +1164,18 @@ function loop() {
   killsEl.textContent = kills;
 
   if (p.dead) {
-    running = false;
     const prize = calcPrize();
-    titleEl.textContent = 'КУЗОВ В ХЛАМ!';
-    titleEl.style.color = '#e74c3c';
-    resultBanner.innerHTML = 'Твоя машина заглохла и уезжает в утиль (нокаутов: <b>' + kills + '</b>). Призовые <b>$' + prize + '</b> достались другому.';
-    resultBanner.classList.remove('hidden');
-    btn.textContent = 'ВЫЕХАТЬ СНОВА';
-    updateMenuUI();
-    overlay.style.display = 'flex';
-    requestAnimationFrame(menuBackgroundLoop);
+    showMainMenu('lose', 'Твоя машина заглохла и уезжает в утиль (нокаутов: <b>' + kills + '</b>). Призовые <b>$' + prize + '</b> достались другому.');
     return;
   }
   if (left === 0) {
-    running = false;
     const prize = calcPrize();
     playerBank += prize;
     playerWins += 1;
-    localStorage.setItem('wd1990_bank', playerBank);
-    localStorage.setItem('wd1990_wins', playerWins);
+    safeStorage.set('wd1990_bank', playerBank);
+    safeStorage.set('wd1990_wins', playerWins);
 
-    titleEl.textContent = 'ПОБЕДА В ДЕРБИ!';
-    titleEl.style.color = '#2ecc71';
-    resultBanner.innerHTML = 'Ты остался последним на ходу (нокаутов: <b>' + kills + '</b>)! Зачислено <b>+$' + prize + '</b> в банк.';
-    resultBanner.classList.remove('hidden');
-    btn.textContent = 'СЫГРАТЬ ЕЩЁ';
-    updateMenuUI();
-    overlay.style.display = 'flex';
-    requestAnimationFrame(menuBackgroundLoop);
+    showMainMenu('win', 'Ты остался последним на ходу (нокаутов: <b>' + kills + '</b>)! Зачислено <b>+$' + prize + '</b> в банк.');
     return;
   }
   requestAnimationFrame(loop);
@@ -1148,7 +1183,10 @@ function loop() {
 
 // Плавный облёт 3D-арены камерой на фоне главного меню
 function menuBackgroundLoop() {
-  if (running) return;
+  if (running) {
+    menuAnimId = null;
+    return;
+  }
   menuOrbitAngle += 0.0025;
   camera.position.set(
     Math.cos(menuOrbitAngle) * 165,
@@ -1157,7 +1195,7 @@ function menuBackgroundLoop() {
   );
   camera.lookAt(0, 0, 0);
   renderer.render(scene, camera);
-  requestAnimationFrame(menuBackgroundLoop);
+  menuAnimId = requestAnimationFrame(menuBackgroundLoop);
 }
 
-requestAnimationFrame(menuBackgroundLoop);
+menuAnimId = requestAnimationFrame(menuBackgroundLoop);
