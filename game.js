@@ -417,12 +417,12 @@ function addSmoke(x, z, dark) {
 }
 
 function addSkid(x, z, ang) {
-  if (skidMeshes.length > 260) {
+  if (skidMeshes.length > 360) {
     const old = skidMeshes.shift();
     scene.remove(old.mesh);
   }
-  const mat = new THREE.MeshBasicMaterial({ color: 0x1a120b, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.9), mat);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x1a120b, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.32), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.rotation.z = -ang;
   mesh.position.set(x, 0.03, z);
