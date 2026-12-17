@@ -421,3 +421,13 @@ button:hover {
   text-shadow: 0 5px 0 #1c1917, 0 0 32px rgba(46, 204, 113, 0.85);
 }
 
+.hud-stat {
+  white-space: nowrap;
+}
+
+.hud-btn {
+  white-space: nowrap;
+  padding: 6px 12px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
