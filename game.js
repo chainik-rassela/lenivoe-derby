@@ -5,6 +5,8 @@ const hpNum = document.getElementById('hp-num');
 const aliveEl = document.getElementById('alive');
 const killsEl = document.getElementById('kills');
 const pauseBtnHud = document.getElementById('pause-btn-hud');
+const soundBtnHud = document.getElementById('sound-btn-hud');
+const countdownEl = document.getElementById('countdown');
 const btnResume = document.getElementById('btn-resume');
 const btnResetCar = document.getElementById('btn-reset-car');
 const btnRestart = document.getElementById('btn-restart');
@@ -28,6 +30,8 @@ let camMode = 0;
 let menuOrbitAngle = 0;
 let menuAnimId = null;
 let previewCarGroup = null;
+let countdownTimer = 0;
+let lastBeepSec = 0;
 
 // --- Инициализация 3D сцены Three.js ---
 const scene = new THREE.Scene();
@@ -342,6 +346,7 @@ window.updateMenuPreviewCar = function() {
 };
 
 window.updateMenuPreviewCar();
+
 function updateHpSprite(c) {
   if (!c.mesh.hpSprite) return;
   const { canvas, tex } = c.mesh.hpSprite.userData;
@@ -484,11 +489,15 @@ function togglePause() {
   if (!running) return;
   paused = !paused;
   pauseMenu.style.display = paused ? 'flex' : 'none';
+  if (paused && window.SoundFX) SoundFX.update(0, false, false, false);
 }
 
 function returnToMainMenu() {
   running = false;
   paused = false;
+  countdownTimer = 0;
+  if (countdownEl) countdownEl.classList.add('hidden');
+  if (window.SoundFX) SoundFX.update(0, false, false, false);
   pauseMenu.style.display = 'none';
   clearArenaEntities();
   resultBanner.classList.add('hidden');
@@ -610,6 +619,11 @@ function updateCar(c) {
     }
   }
 
+  if (countdownTimer > 0) {
+    gas = 0;
+    turn = 0;
+  }
+
   const fx = Math.cos(c.ang), fz = Math.sin(c.ang);
   const rx = -fz, rz = fx;
 
@@ -656,7 +670,10 @@ function updateCar(c) {
       c.aiRev = 32;
       c.aiTurn = Math.random() > 0.5 ? 0.85 : -0.85;
     }
-    if (impact > 0.28) addSparks(c.x, c.z, 6);
+    if (impact > 0.28) {
+      addSparks(c.x, c.z, 6);
+      if (c.isPlayer && window.SoundFX) SoundFX.playCrash(impact * 0.6);
+    }
   }
 
   c.mesh.group.visible = c.invuln > 0 ? (Math.floor(c.invuln / 5) % 2 === 0) : true;
@@ -732,6 +749,7 @@ function checkHits() {
             if (a.isPlayer || b.isPlayer) {
               shake = Math.min(1.5, rv * 1.6);
               if (rv > 0.55) hitStop = 2;
+              if (window.SoundFX) SoundFX.playCrash(rv);
             }
 
             const af = Math.cos(a.ang) * nx + Math.sin(a.ang) * nz;
@@ -844,6 +862,10 @@ function startGame() {
     cars.push(makeCar(bx, bz, faceAng, bColor, botNums[i % botNums.length], false, st.selectedClass));
   }
 
+  countdownTimer = 180;
+  lastBeepSec = 4;
+  if (window.SoundFX) SoundFX.init();
+
   running = true;
   overlay.style.display = 'none';
   requestAnimationFrame(loop);
@@ -852,10 +874,14 @@ function startGame() {
 function endMatch(isVictory, prizeAmount) {
   running = false;
   paused = false;
+  countdownTimer = 0;
+  if (countdownEl) countdownEl.classList.add('hidden');
+  if (window.SoundFX) SoundFX.update(0, false, false, false);
   pauseMenu.style.display = 'none';
 
   resultBanner.classList.remove('hidden');
   if (isVictory) {
+    if (window.SoundFX) SoundFX.playWin();
     saveCareerProgress(prizeAmount);
     titleEl.textContent = 'ПОБЕДА В ДЕРБИ!';
     titleEl.style.color = '#2ecc71';
@@ -876,6 +902,7 @@ function endMatch(isVictory, prizeAmount) {
 function loop() {
   if (!running) return;
   if (paused) {
+    if (window.SoundFX) SoundFX.update(0, false, false, false);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
     return;
@@ -885,6 +912,27 @@ function loop() {
     hitStop--;
     requestAnimationFrame(loop);
     return;
+  }
+
+  if (countdownTimer > 0) {
+    const sec = Math.ceil(countdownTimer / 60);
+    if (sec !== lastBeepSec) {
+      lastBeepSec = sec;
+      if (countdownEl) {
+        countdownEl.classList.remove('hidden', 'go');
+        countdownEl.textContent = sec;
+      }
+      if (window.SoundFX) SoundFX.playBeep(false);
+    }
+    countdownTimer--;
+    if (countdownTimer === 0) {
+      if (countdownEl) {
+        countdownEl.textContent = 'СТАРТ!';
+        countdownEl.classList.add('go');
+        setTimeout(() => countdownEl.classList.add('hidden'), 650);
+      }
+      if (window.SoundFX) SoundFX.playBeep(true);
+    }
   }
 
   cars.forEach(updateCar);
@@ -915,6 +963,13 @@ function loop() {
   }
 
   const p = cars[0];
+  if (window.SoundFX) {
+    const pSpd = Math.hypot(p.vx, p.vz);
+    const isGas = !!(keys['KeyW'] || keys['ArrowUp'] || keys['KeyS'] || keys['ArrowDown']);
+    const isSkid = !!(keys['Space'] && pSpd > 0.25);
+    SoundFX.update(pSpd, isGas, isSkid, running && !paused && !p.dead);
+  }
+
   const camDist = camMode === 0 ? 15.5 : 26;
   const camHeight = camMode === 0 ? 6.8 : 13.5;
 
@@ -959,18 +1014,25 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-document.addEventListener('keydown', e => {
+function toggleSoundMute() {
+  if (!window.SoundFX) return;
+  const isMuted = SoundFX.toggleMute();
+  if (soundBtnHud) soundBtnHud.textContent = isMuted ? 'ЗВУК: ВЫКЛ [M]' : 'ЗВУК: ВКЛ [M]';
+}
 
+function clearAllKeys() {
+  for (const k in keys) keys[k] = false;
+}
+
+document.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Escape' && running) togglePause();
   if (e.code === 'KeyR' && running && !paused) resetPlayerCar();
   if (e.code === 'KeyC' && running && !paused) camMode = (camMode + 1) % 2;
+  if (e.code === 'KeyM') toggleSoundMute();
   if (!running && e.code === 'Enter') startGame();
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
-function clearAllKeys() {
-  for (const k in keys) keys[k] = false;
-}
 
 window.addEventListener('blur', () => {
   clearAllKeys();
@@ -985,6 +1047,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 btn.addEventListener('click', startGame);
+if (soundBtnHud) soundBtnHud.addEventListener('click', toggleSoundMute);
 pauseBtnHud.addEventListener('click', togglePause);
 btnResume.addEventListener('click', togglePause);
 btnResetCar.addEventListener('click', () => { togglePause(); resetPlayerCar(); });
@@ -1004,4 +1067,3 @@ function menuIdleLoop() {
 }
 
 menuIdleLoop();
-
