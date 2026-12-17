@@ -123,18 +123,18 @@ body {
 #overlay {
   position: fixed;
   inset: 0;
-  background: rgba(12, 10, 8, 0.72);
-  backdrop-filter: blur(3px);
+  background: linear-gradient(90deg, rgba(12, 10, 8, 0.15) 0%, rgba(12, 10, 8, 0.78) 42%, rgba(12, 10, 8, 0.92) 100%);
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
+  justify-content: flex-end;
+  padding: 16px 28px;
   z-index: 20;
   overflow-y: auto;
 }
 
+
 .menu-box {
-  width: 940px;
+  width: 760px;
   max-width: 96vw;
   background: rgba(24, 19, 15, 0.95);
   border: 2px solid #7a5c43;
