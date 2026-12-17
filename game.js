@@ -1,96 +1,19 @@
-// --- Безопасное хранилище (работает даже при запуске с локального диска file://) ---
-const safeStorage = {
-  get(key, fallback) {
-    try {
-      const val = window.localStorage.getItem(key);
-      return val !== null ? val : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  },
-  set(key, value) {
-    try {
-      window.localStorage.setItem(key, String(value));
-    } catch (e) {}
-  }
-};
-
-const overlay = document.getElementById('overlay');
 const pauseMenu = document.getElementById('pause-menu');
-const titleEl = document.getElementById('title');
-const resultBanner = document.getElementById('result-banner');
 const hudCarName = document.getElementById('hud-car-name');
 const hpBar = document.getElementById('hp-bar');
 const hpNum = document.getElementById('hp-num');
 const aliveEl = document.getElementById('alive');
 const killsEl = document.getElementById('kills');
-const bankHud = document.getElementById('bank-hud');
-const menuBank = document.getElementById('menu-bank');
-const menuWins = document.getElementById('menu-wins');
-const prizePreview = document.getElementById('prize-preview');
-const btn = document.getElementById('btn');
 const pauseBtnHud = document.getElementById('pause-btn-hud');
 const btnResume = document.getElementById('btn-resume');
 const btnResetCar = document.getElementById('btn-reset-car');
 const btnRestart = document.getElementById('btn-restart');
 const btnMainMenu = document.getElementById('btn-main-menu');
-const btnRulesToggle = document.getElementById('btn-rules-toggle');
-const rulesBox = document.getElementById('rules-box');
 const radarCanvas = document.getElementById('radar');
 const rctx = radarCanvas.getContext('2d');
 
 const ARENA = { rx: 175, ry: 115 };
 const CAR_W = 4.6, CAR_H = 2.4;
-
-const CAR_CLASSES = {
-  drift: {
-    name: 'КОРЧ #86',
-    num: '86',
-    hp: 175,
-    power: 0.029,
-    steer: 0.052,
-    driftSteer: 0.072,
-    mass: 0.85,
-    dmgMult: 0.90,
-    stats: { hp: 55, spd: 95, hnd: 95, pwr: 55 }
-  },
-  muscle: {
-    name: 'БРАЙАН #77',
-    num: '77',
-    hp: 220,
-    power: 0.025,
-    steer: 0.044,
-    driftSteer: 0.062,
-    mass: 1.0,
-    dmgMult: 1.0,
-    stats: { hp: 72, spd: 75, hnd: 75, pwr: 70 }
-  },
-  tank: {
-    name: 'ТАНК #01',
-    num: '01',
-    hp: 300,
-    power: 0.021,
-    steer: 0.036,
-    driftSteer: 0.052,
-    mass: 1.35,
-    dmgMult: 1.25,
-    stats: { hp: 100, spd: 55, hnd: 52, pwr: 95 }
-  }
-};
-
-const DIFF_CONFIG = {
-  easy:   { gasMult: 0.82, dodgeChance: 0.45, hpMult: 0.85, prizeMult: 0.7 },
-  normal: { gasMult: 1.00, dodgeChance: 0.85, hpMult: 1.00, prizeMult: 1.0 },
-  hard:   { gasMult: 1.15, dodgeChance: 1.00, hpMult: 1.18, prizeMult: 1.5 }
-};
-
-let selectedClass = 'muscle';
-let selectedColor = '#2980b9';
-let selectedDiff = 'normal';
-let selectedCount = 8;
-
-let playerBank = parseInt(safeStorage.get('wd1990_bank', '0'), 10) || 0;
-let playerWins = parseInt(safeStorage.get('wd1990_wins', '0'), 10) || 0;
 
 const keys = {};
 let cars = [];
@@ -104,77 +27,7 @@ let hitStop = 0;
 let camMode = 0;
 let menuOrbitAngle = 0;
 let menuAnimId = null;
-
-// --- Логика интерфейса стартового гаража (инициализируем ДО 3D, чтобы кнопки работали всегда) ---
-function calcPrize() {
-  const base = 500 + selectedCount * 35;
-  return Math.round((base * DIFF_CONFIG[selectedDiff].prizeMult) / 10) * 10;
-}
-
-function updateMenuUI() {
-  const cls = CAR_CLASSES[selectedClass];
-  document.getElementById('stat-hp').style.width = cls.stats.hp + '%';
-  document.getElementById('val-hp').textContent = cls.hp;
-  document.getElementById('stat-spd').style.width = cls.stats.spd + '%';
-  document.getElementById('val-spd').textContent = cls.stats.spd + '%';
-  document.getElementById('stat-hnd').style.width = cls.stats.hnd + '%';
-  document.getElementById('val-hnd').textContent = cls.stats.hnd + '%';
-  document.getElementById('stat-pwr').style.width = cls.stats.pwr + '%';
-  document.getElementById('val-pwr').textContent = cls.stats.pwr + '%';
-
-  prizePreview.textContent = '$' + calcPrize();
-  menuBank.textContent = '$' + playerBank;
-  menuWins.textContent = playerWins;
-  bankHud.textContent = '$' + playerBank;
-}
-
-document.querySelectorAll('#class-selector .class-card').forEach(card => {
-  card.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.querySelectorAll('#class-selector .class-card').forEach(c => c.classList.remove('active'));
-    card.classList.add('active');
-    selectedClass = card.dataset.class;
-    updateMenuUI();
-  });
-});
-
-document.querySelectorAll('#color-selector .swatch').forEach(sw => {
-  sw.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.querySelectorAll('#color-selector .swatch').forEach(s => s.classList.remove('active'));
-    sw.classList.add('active');
-    selectedColor = sw.dataset.color;
-  });
-});
-
-document.querySelectorAll('#diff-selector .opt-btn').forEach(b => {
-  b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.querySelectorAll('#diff-selector .opt-btn').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    selectedDiff = b.dataset.diff;
-    updateMenuUI();
-  });
-});
-
-document.querySelectorAll('#count-selector .opt-btn').forEach(b => {
-  b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.querySelectorAll('#count-selector .opt-btn').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    selectedCount = parseInt(b.dataset.count, 10);
-    updateMenuUI();
-  });
-});
-
-if (btnRulesToggle && rulesBox) {
-  btnRulesToggle.addEventListener('click', (e) => {
-    e.stopPropagation();
-    rulesBox.classList.toggle('hidden');
-  });
-}
-
-updateMenuUI();
+let previewCarGroup = null;
 
 // --- Инициализация 3D сцены Three.js ---
 const scene = new THREE.Scene();
@@ -194,7 +47,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-const hemiLight = new THREE.HemisphereLight(0xffeeb1, 0x3f2f21, 0.75);
+const hemiLight = new THREE.HemisphereLight(0xffeeb1, 0x3f2f21, 0.78);
 scene.add(hemiLight);
 
 const dirLight = new THREE.DirectionalLight(0xfff2d6, 0.95);
@@ -295,41 +148,122 @@ function buildArena3D() {
 
 buildArena3D();
 
+// --- Уникальные 3D-модельки для каждого класса ---
 function createCarMesh(colorHex, num, isPlayer, classType) {
   const group = new THREE.Group();
 
   const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x1c1c1c });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
   const glassMat = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
-  const bumperMat = new THREE.MeshLambertMaterial({ color: 0x95a5a6 });
+  const steelMat = new THREE.MeshLambertMaterial({ color: 0x8d99ae });
+  const rustMat = new THREE.MeshLambertMaterial({ color: 0x4a3b32 });
 
-  const widthScale = classType === 'tank' ? 1.12 : (classType === 'drift' ? 0.94 : 1.0);
-  const lengthScale = classType === 'tank' ? 1.06 : (classType === 'drift' ? 0.96 : 1.0);
+  const isDrift = classType === 'drift';
+  const isTank = classType === 'tank';
 
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.5 * lengthScale, 0.55, 2.3 * widthScale), darkMat);
-  chassis.position.y = 0.45;
+  const wScale = isTank ? 1.16 : (isDrift ? 0.94 : 1.0);
+  const lScale = isTank ? 1.08 : (isDrift ? 0.98 : 1.0);
+
+  const chassisH = isTank ? 0.75 : (isDrift ? 0.42 : 0.55);
+  const chassisY = isTank ? 0.55 : (isDrift ? 0.35 : 0.45);
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.55 * lScale, chassisH, 2.32 * wScale), darkMat);
+  chassis.position.y = chassisY;
   chassis.castShadow = true;
   group.add(chassis);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(4.4 * lengthScale, 0.65, 2.25 * widthScale), bodyMat);
-  body.position.y = 0.9;
+  const bodyH = isTank ? 0.85 : (isDrift ? 0.52 : 0.65);
+  const bodyY = chassisY + chassisH * 0.5 + bodyH * 0.5 - 0.05;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.45 * lScale, bodyH, 2.26 * wScale), bodyMat);
+  body.position.y = bodyY;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 1.9 * widthScale), bodyMat);
-  cabin.position.set(-0.2, 1.48, 0);
-  cabin.castShadow = true;
-  group.add(cabin);
+  let roofTopY = bodyY + bodyH * 0.5;
 
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.45, 1.94 * widthScale), glassMat);
-  glass.position.set(-0.2, 1.45, 0);
-  group.add(glass);
+  if (isDrift) {
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.48, 1.82), bodyMat);
+    cabin.position.set(-0.35, roofTopY + 0.22, 0);
+    cabin.castShadow = true;
+    group.add(cabin);
 
-  if (classType === 'drift') {
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 2.15), darkMat);
-    spoiler.position.set(-2.05, 1.38, 0);
-    group.add(spoiler);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.36, 1.86), glassMat);
+    glass.position.set(-0.35, roofTopY + 0.20, 0);
+    group.add(glass);
+
+    const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.10), darkMat);
+    strutL.position.set(-1.95, roofTopY + 0.22, -0.72);
+    const strutR = strutL.clone();
+    strutR.position.z = 0.72;
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.10, 2.35), darkMat);
+    wing.position.set(-2.02, roofTopY + 0.46, 0);
+    wing.rotation.z = 0.12;
+    wing.castShadow = true;
+    group.add(strutL, strutR, wing);
+
+    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.55, 8), steelMat);
+    pipe1.rotation.z = Math.PI / 2;
+    pipe1.position.set(-2.3, 0.36, -0.55);
+    const pipe2 = pipe1.clone();
+    pipe2.position.z = 0.55;
+    group.add(pipe1, pipe2);
+
+    roofTopY += 0.47;
+  } else if (isTank) {
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.75, 2.25), bodyMat);
+    cabin.position.set(-0.25, roofTopY + 0.35, 0);
+    cabin.castShadow = true;
+    group.add(cabin);
+
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(2.40, 0.46, 2.30), glassMat);
+    glass.position.set(-0.25, roofTopY + 0.34, 0);
+    group.add(glass);
+
+    const armorPlate = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.20, 2.34), rustMat);
+    armorPlate.position.set(-0.25, roofTopY + 0.44, 0);
+    group.add(armorPlate);
+
+    const sideRailL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.28, 0.24), steelMat);
+    sideRailL.position.set(0, 0.72, -1.36);
+    const sideRailR = sideRailL.clone();
+    sideRailR.position.z = 1.36;
+    group.add(sideRailL, sideRailR);
+
+    const plow = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 2.85), steelMat);
+    plow.position.set(2.58, 0.78, 0);
+    plow.rotation.z = -0.18;
+    plow.castShadow = true;
+    group.add(plow);
+
+    const rearArmor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.70, 2.75), steelMat);
+    rearArmor.position.set(-2.55, 0.78, 0);
+    rearArmor.castShadow = true;
+    group.add(rearArmor);
+
+    roofTopY += 0.74;
+  } else {
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.58, 1.92), bodyMat);
+    cabin.position.set(-0.2, roofTopY + 0.27, 0);
+    cabin.castShadow = true;
+    group.add(cabin);
+
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(2.11, 0.42, 1.96), glassMat);
+    glass.position.set(-0.2, roofTopY + 0.25, 0);
+    group.add(glass);
+
+    const blower = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 0.65), steelMat);
+    blower.position.set(1.25, roofTopY + 0.10, 0);
+    group.add(blower);
+
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 2.48), steelMat);
+    frontBumper.position.set(2.32, 0.74, 0);
+    frontBumper.castShadow = true;
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 2.48), steelMat);
+    rearBumper.position.set(-2.32, 0.74, 0);
+    rearBumper.castShadow = true;
+    group.add(frontBumper, rearBumper);
+
+    roofTopY += 0.57;
   }
 
   const numCanvas = document.createElement('canvas');
@@ -344,30 +278,19 @@ function createCarMesh(colorHex, num, isPlayer, classType) {
   ng.fillText(num, 64, 68);
   const roofTex = new THREE.CanvasTexture(numCanvas);
   const roofPlate = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.6, 1.6),
+    new THREE.PlaneGeometry(1.5, 1.5),
     new THREE.MeshBasicMaterial({ map: roofTex })
   );
   roofPlate.rotation.x = -Math.PI / 2;
   roofPlate.rotation.z = -Math.PI / 2;
-  roofPlate.position.set(-0.2, 1.79, 0);
+  roofPlate.position.set(isDrift ? -0.35 : -0.22, roofTopY + 0.02, 0);
   group.add(roofPlate);
 
-  const bumperThick = classType === 'tank' ? 0.55 : 0.35;
-  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(bumperThick, 0.5, 2.48 * widthScale), bumperMat);
-  frontBumper.position.set(2.3 * lengthScale, 0.72, 0);
-  frontBumper.castShadow = true;
-  group.add(frontBumper);
-
-  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(bumperThick, 0.5, 2.48 * widthScale), bumperMat);
-  rearBumper.position.set(-2.3 * lengthScale, 0.72, 0);
-  rearBumper.castShadow = true;
-  group.add(rearBumper);
-
   const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
-  const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.4), lightMat);
-  hl1.position.set(2.22 * lengthScale, 0.95, -0.75 * widthScale);
+  const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.42), lightMat);
+  hl1.position.set(2.24 * lScale, bodyY + 0.08, -0.75 * wScale);
   const hl2 = hl1.clone();
-  hl2.position.z = 0.75 * widthScale;
+  hl2.position.z = 0.75 * wScale;
   group.add(hl1, hl2);
 
   let hpSprite = null;
@@ -378,18 +301,20 @@ function createCarMesh(colorHex, num, isPlayer, classType) {
     const spMat = new THREE.SpriteMaterial({ map: hpTex });
     hpSprite = new THREE.Sprite(spMat);
     hpSprite.scale.set(3.6, 0.65, 1);
-    hpSprite.position.set(0, 2.8, 0);
+    hpSprite.position.set(0, roofTopY + 1.05, 0);
     hpSprite.userData = { canvas: hpCanvas, tex: hpTex };
     group.add(hpSprite);
   }
 
-  const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14);
+  const wheelR = isTank ? 0.58 : (isDrift ? 0.42 : 0.46);
+  const wheelW = isTank ? 0.48 : 0.36;
+  const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, wheelW, 14);
   wheelGeo.rotateX(Math.PI / 2);
   const wheelPositions = [
-    [1.45 * lengthScale, 0.45, -1.15 * widthScale],
-    [1.45 * lengthScale, 0.45, 1.15 * widthScale],
-    [-1.45 * lengthScale, 0.45, -1.15 * widthScale],
-    [-1.45 * lengthScale, 0.45, 1.15 * widthScale]
+    [1.48 * lScale, wheelR, -1.16 * wScale],
+    [1.48 * lScale, wheelR, 1.16 * wScale],
+    [-1.48 * lScale, wheelR, -1.16 * wScale],
+    [-1.48 * lScale, wheelR, 1.16 * wScale]
   ];
   const wheels = wheelPositions.map(pos => {
     const w = new THREE.Mesh(wheelGeo, darkMat);
@@ -403,146 +328,48 @@ function createCarMesh(colorHex, num, isPlayer, classType) {
   return { group, bodyMat, wheels, hpSprite };
 }
 
+window.updateMenuPreviewCar = function() {
+  if (running) return;
+  if (previewCarGroup) {
+    scene.remove(previewCarGroup);
+    previewCarGroup = null;
+  }
+  const st = window.GameSettings;
+  const clsSpec = CAR_CLASSES[st.selectedClass];
+  const built = createCarMesh(st.selectedColor, clsSpec.num, true, st.selectedClass);
+  previewCarGroup = built.group;
+  previewCarGroup.position.set(0, 0, 0);
+};
+
+window.updateMenuPreviewCar();
 function updateHpSprite(c) {
   if (!c.mesh.hpSprite) return;
-  if (c.dead) {
-    c.mesh.hpSprite.visible = false;
-    return;
-  }
   const { canvas, tex } = c.mesh.hpSprite.userData;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, 128, 24);
-  g.fillStyle = '#111';
-  g.fillRect(4, 4, 120, 16);
-  const ratio = Math.max(0, c.hp / c.maxHp);
-  g.fillStyle = ratio > 0.5 ? '#2ecc71' : (ratio > 0.3 ? '#e67e22' : '#e74c3c');
-  g.fillRect(6, 6, 116 * ratio, 12);
+  if (c.dead) { tex.needsUpdate = true; return; }
+  g.fillStyle = 'rgba(0,0,0,0.75)';
+  g.fillRect(0, 0, 128, 24);
+  const pct = Math.max(0, c.hp / c.maxHp);
+  g.fillStyle = pct > 0.45 ? '#e67e22' : '#e74c3c';
+  g.fillRect(4, 4, 120 * pct, 16);
   tex.needsUpdate = true;
 }
 
-function showMainMenu(mode, bannerHtml) {
-  running = false;
-  paused = false;
-  pauseMenu.style.display = 'none';
-
-  for (const k in keys) keys[k] = false;
-
-  if (mode === 'win') {
-    titleEl.textContent = 'ПОБЕДА В ДЕРБИ!';
-    titleEl.style.color = '#2ecc71';
-    resultBanner.innerHTML = bannerHtml;
-    resultBanner.classList.remove('hidden');
-    btn.textContent = 'СЫГРАТЬ ЕЩЁ';
-  } else if (mode === 'lose') {
-    titleEl.textContent = 'КУЗОВ В ХЛАМ!';
-    titleEl.style.color = '#e74c3c';
-    resultBanner.innerHTML = bannerHtml;
-    resultBanner.classList.remove('hidden');
-    btn.textContent = 'ВЫЕХАТЬ СНОВА';
-  } else {
-    titleEl.textContent = 'WISCONSIN DERBY 1990';
-    titleEl.style.color = '#f39c12';
-    resultBanner.classList.add('hidden');
-    btn.textContent = 'ВЫЕХАТЬ НА АРЕНУ';
-  }
-
-  updateMenuUI();
-  overlay.style.display = 'flex';
-  if (!menuAnimId) {
-    menuAnimId = requestAnimationFrame(menuBackgroundLoop);
-  }
-}
-
-function setPaused(state) {
-  if (!running) return;
-  paused = state;
-  for (const k in keys) keys[k] = false;
-  pauseMenu.style.display = paused ? 'flex' : 'none';
-  if (!paused) {
-    requestAnimationFrame(loop);
-  }
-}
-
-function resetPlayerCar() {
-  if (!running || cars.length === 0) return;
-  const p = cars[0];
-  if (p.dead) return;
-
-  let bestX = 0, bestY = 0;
-  const candidates = [
-    [0, 0], [-45, 0], [45, 0], [0, -35], [0, 35], [-60, -30], [60, 30], [-30, 45], [30, -45]
-  ];
-  for (const [cx, cy] of candidates) {
-    const crowded = cars.some(other => other !== p && Math.hypot(other.x - cx, other.y - cy) < 12);
-    if (!crowded) {
-      bestX = cx;
-      bestY = cy;
-      break;
-    }
-  }
-
-  p.x = bestX;
-  p.y = bestY;
-  p.vx = 0;
-  p.vy = 0;
-  p.vang = 0;
-  p.roll = 0;
-  p.pitch = 0;
-  p.cd = 45;
-  syncCarMesh(p, 0, 0);
-  addSparks3D(p.x, p.y, 16);
-
-  if (paused) setPaused(false);
-}
-
-window.addEventListener('keydown', e => {
-  if (e.code === 'Escape' && running) {
-    e.preventDefault();
-    setPaused(!paused);
-    return;
-  }
-  if (!running || paused) return;
-
-  keys[e.code] = true;
-  if (e.code === 'KeyC') camMode = (camMode + 1) % 2;
-  if (e.code === 'KeyR') resetPlayerCar();
-});
-window.addEventListener('keyup', e => { keys[e.code] = false; });
-
-btn.addEventListener('click', startGame);
-pauseBtnHud.addEventListener('click', () => setPaused(!paused));
-btnResume.addEventListener('click', () => setPaused(false));
-btnResetCar.addEventListener('click', resetPlayerCar);
-btnRestart.addEventListener('click', () => {
-  paused = false;
-  pauseMenu.style.display = 'none';
-  startGame();
-});
-btnMainMenu.addEventListener('click', () => showMainMenu('default'));
-
-function makeCar(x, y, ang, color, num, isPlayer, style, classType) {
-  const cType = classType || 'muscle';
-  const clsSpec = CAR_CLASSES[cType];
-  const diffSpec = DIFF_CONFIG[selectedDiff];
-
-  const mesh = createCarMesh(color, num, isPlayer, cType);
-  const maxHp = isPlayer ? clsSpec.hp : Math.round(180 * diffSpec.hpMult);
+function makeCar(x, z, ang, color, num, isPlayer, classType) {
+  const clsSpec = CAR_CLASSES[classType] || CAR_CLASSES.muscle;
+  const diff = DIFF_CONFIG[window.GameSettings.selectedDiff] || DIFF_CONFIG.normal;
+  const baseHp = isPlayer ? clsSpec.hp : Math.round(clsSpec.hp * 0.85 * diff.hpMult);
+  const mesh = createCarMesh(color, num, isPlayer, classType);
 
   const car = {
-    x, y, vx: 0, vy: 0, ang, vang: 0,
-    roll: 0, pitch: 0,
-    color, num, isPlayer,
-    style: style || 'balanced',
-    hp: maxHp,
-    maxHp: maxHp,
-    basePower: isPlayer ? clsSpec.power : (0.021 * diffSpec.gasMult),
-    steerRate: isPlayer ? clsSpec.steer : 0.044,
-    driftSteerRate: isPlayer ? clsSpec.driftSteer : 0.062,
-    mass: isPlayer ? clsSpec.mass : 1.0,
-    dmgMult: isPlayer ? clsSpec.dmgMult : 1.0,
-    dead: false, cd: 0,
-    aiT: 0, aiRev: 0, aiTurn: 0.8,
-    target: null,
+    x, z, vx: 0, vz: 0, ang, vang: 0,
+    color, num, isPlayer, classType,
+    spec: clsSpec,
+    hp: baseHp,
+    maxHp: baseHp,
+    dead: false, cd: 0, invuln: 0, aiT: 0, aiRev: 0, target: null,
+    role: Math.random() > 0.45 ? 'hunter' : 'survivor',
     driftBias: (Math.random() - 0.5) * 0.005,
     mesh
   };
@@ -550,349 +377,309 @@ function makeCar(x, y, ang, color, num, isPlayer, style, classType) {
   return car;
 }
 
-const sparkGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
-const smokeGeo = new THREE.SphereGeometry(0.45, 6, 6);
-
-function spawnParticle(x, y, z, vx, vy, vz, colorHex, life, isSmoke) {
-  if (particles.length > 320) return;
-  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: isSmoke ? 0.55 : 1 });
-  const m = new THREE.Mesh(isSmoke ? smokeGeo : sparkGeo, mat);
-  m.position.set(x, y, z);
-  scene.add(m);
-  particles.push({ mesh: m, vx, vy, vz, life, maxLife: life, isSmoke });
+function clearArenaEntities() {
+  cars.forEach(c => scene.remove(c.mesh.group));
+  cars = [];
+  particles.forEach(p => scene.remove(p.mesh));
+  particles = [];
+  skidMeshes.forEach(s => scene.remove(s.mesh));
+  skidMeshes = [];
 }
 
-function addSparks3D(x, y, n) {
+function spawnParticle(x, y, z, colorHex, size, vx, vy, vz, life) {
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  particles.push({ mesh, vx, vy, vz, life, maxLife: life, grav: colorHex === 0xf1c40f ? 0.015 : -0.004 });
+}
+
+function addSparks(x, z, n) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
-    const s = 0.2 + Math.random() * 0.55;
-    spawnParticle(x, 0.9, y, Math.cos(a) * s, 0.15 + Math.random() * 0.35, Math.sin(a) * s, 0xf1c40f, 18, false);
+    const s = 0.25 + Math.random() * 0.65;
+    spawnParticle(x, 0.9, z, 0xf1c40f, 0.22, Math.cos(a) * s, 0.2 + Math.random() * 0.35, Math.sin(a) * s, 16);
   }
 }
 
-function addSmoke3D(x, y, dark) {
+function addSmoke(x, z, dark) {
   spawnParticle(
     x + (Math.random() - 0.5) * 0.8,
     1.1,
-    y + (Math.random() - 0.5) * 0.8,
-    (Math.random() - 0.5) * 0.08,
+    z + (Math.random() - 0.5) * 0.8,
+    dark ? 0x222222 : 0xaaaaaa,
+    0.55 + Math.random() * 0.4,
+    (Math.random() - 0.5) * 0.06,
     0.08 + Math.random() * 0.08,
-    (Math.random() - 0.5) * 0.08,
-    dark ? 0x222222 : 0x998877,
-    28,
-    true
+    (Math.random() - 0.5) * 0.06,
+    26
   );
 }
 
-const skidMat = new THREE.MeshBasicMaterial({ color: 0x1c140d, transparent: true, opacity: 0.45 });
-const skidGeo = new THREE.PlaneGeometry(0.45, 0.85);
-skidGeo.rotateX(-Math.PI / 2);
-
-function addSkid3D(x, y, ang) {
-  if (skidMeshes.length > 520) {
+function addSkid(x, z, ang) {
+  if (skidMeshes.length > 260) {
     const old = skidMeshes.shift();
-    scene.remove(old);
+    scene.remove(old.mesh);
   }
-  const m = new THREE.Mesh(skidGeo, skidMat);
-  m.position.set(x, 0.03, y);
-  m.rotation.y = -ang + Math.PI / 2;
-  scene.add(m);
-  skidMeshes.push(m);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x1a120b, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.9), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = -ang;
+  mesh.position.set(x, 0.03, z);
+  scene.add(mesh);
+  skidMeshes.push({ mesh, life: 220 });
 }
 
-function normAngle(a) {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
+function findIncomingThreat(c) {
+  let bestThreat = null;
+  let minTime = 42;
+  for (const other of cars) {
+    if (other === c || other.dead) continue;
+    const rx = c.x - other.x, rz = c.z - other.z;
+    const dist = Math.hypot(rx, rz);
+    if (dist > 48 || dist < 1) continue;
+    const oSpd = Math.hypot(other.vx, other.vz);
+    if (oSpd < 0.32) continue;
+
+    const dirX = other.vx / oSpd, dirZ = other.vz / oSpd;
+    const approach = (rx * dirX + rz * dirZ) / dist;
+    if (approach > 0.72) {
+      const tti = dist / oSpd;
+      if (tti < minTime) {
+        minTime = tti;
+        bestThreat = other;
+      }
+    }
+  }
+  return bestThreat;
 }
 
-function computeAI(c) {
-  const aliveEnemies = cars.filter(x => !x.dead && x !== c);
-  if (aliveEnemies.length === 0) return { gas: 0, turn: 0, drift: false };
-
-  const diffSpec = DIFF_CONFIG[selectedDiff];
-  const hpRatio = c.hp / c.maxHp;
-  const isLowHp = hpRatio < 0.48;
-  const isCriticalHp = hpRatio < 0.28;
-  const spd = Math.hypot(c.vx, c.vy);
-
-  let threat = null;
-  let minThreatTime = 999;
-  const detectRadius = isLowHp ? 55 : 32;
-  const lookAheadFrames = isLowHp ? 60 : 36;
-
-  if (Math.random() < diffSpec.dodgeChance) {
-    for (const e of aliveEnemies) {
-      const dx = c.x - e.x, dy = c.y - e.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > detectRadius) continue;
-
-      const eSpd = Math.hypot(e.vx, e.vy);
-      if (eSpd < 0.16) continue;
-
-      const nx = dx / dist, ny = dy / dist;
-      const closing = (e.vx - c.vx) * nx + (e.vy - c.vy) * ny;
-      if (closing <= 0.10) continue;
-
-      const eAim = Math.cos(e.ang) * nx + Math.sin(e.ang) * ny;
-      const mySideExposure = Math.abs(-Math.sin(c.ang) * nx + Math.cos(c.ang) * ny);
-      const isHeadOn = (Math.cos(c.ang) * -nx + Math.sin(c.ang) * -ny) > 0.65 && eAim > 0.70;
-
-      const shouldDodge = isLowHp
-        ? (eAim > 0.62 && dist < 48)
-        : ((eAim > 0.80 && mySideExposure > 0.60) || (isHeadOn && (c.style === 'survivor' || e.hp > c.hp + 25)));
-
-      const tti = dist / closing;
-      if (shouldDodge && tti < lookAheadFrames && tti < minThreatTime) {
-        minThreatTime = tti;
-        threat = e;
-      }
+function getSafePoint() {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * 0.65;
+    const tx = Math.cos(a) * ARENA.rx * r;
+    const tz = Math.sin(a) * ARENA.ry * r;
+    let clear = true;
+    for (const c of cars) {
+      if (Math.hypot(c.x - tx, c.z - tz) < 22) { clear = false; break; }
     }
+    if (clear) return { x: tx, z: tz };
   }
+  return { x: 0, z: 0 };
+}
 
-  if (threat) {
-    const eAng = Math.atan2(threat.vy, threat.vx);
-    const side1 = normAngle(eAng + Math.PI / 2);
-    const side2 = normAngle(eAng - Math.PI / 2);
-    const test1X = c.x + Math.cos(side1) * 20, test1Y = c.y + Math.sin(side1) * 20;
-    const wall1 = Math.hypot(test1X / ARENA.rx, test1Y / ARENA.ry);
-    const evadeAng = wall1 > 0.82 ? side2 : (Math.abs(normAngle(side1 - c.ang)) < Math.abs(normAngle(side2 - c.ang)) ? side1 : side2);
+function resetPlayerCar() {
+  const p = cars[0];
+  if (!p || p.dead) return;
+  const pt = getSafePoint();
+  p.x = pt.x; p.z = pt.z;
+  p.vx = 0; p.vz = 0; p.vang = 0;
+  p.ang = Math.atan2(-p.z, -p.x);
+  p.invuln = 90;
+  addSparks(p.x, p.z, 14);
+}
 
-    const d = normAngle(evadeAng - c.ang);
-    return {
-      gas: isLowHp ? 0.96 : 0.86,
-      turn: Math.max(-1, Math.min(1, d * 2.5)),
-      drift: Math.abs(d) > 1.05 && spd > 0.36
-    };
-  }
+function togglePause() {
+  if (!running) return;
+  paused = !paused;
+  pauseMenu.style.display = paused ? 'flex' : 'none';
+}
 
-  c.aiT--;
-  if (!c.target || c.target.dead || c.aiT <= 0) {
-    let bestScore = -Infinity;
-    for (const e of aliveEnemies) {
-      const dist = Math.hypot(e.x - c.x, e.y - c.y);
-      const eHpRatio = e.hp / e.maxHp;
-      let score = (1 - eHpRatio) * 120 - dist * 0.85 + (Math.random() - 0.5) * 55;
-      const toE = Math.atan2(e.y - c.y, e.x - c.x);
-      const sideFactor = Math.abs(Math.sin(toE - e.ang));
-      score += sideFactor * 45;
-
-      if (isLowHp && eHpRatio > 0.35) {
-        score -= 140;
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        c.target = e;
-      }
-    }
-    c.aiT = isLowHp ? 65 : (95 + Math.random() * 90);
-  }
-
-  const targetIsWeak = c.target && (c.target.hp / c.target.maxHp) < 0.25;
-  const playSafe =
-    (isCriticalHp && !targetIsWeak) ||
-    (isLowHp && aliveEnemies.length >= 2 && !targetIsWeak) ||
-    (c.style === 'survivor' && hpRatio < 0.68 && aliveEnemies.length >= 2);
-
-  let aimX = 0, aimY = 0;
-  let desiredGas = 0.84;
-
-  if (playSafe) {
-    let repulseX = 0, repulseY = 0;
-    let minD = Infinity;
-    for (const e of aliveEnemies) {
-      const dx = c.x - e.x, dy = c.y - e.y;
-      const d = Math.hypot(dx, dy);
-      if (d < minD) minD = d;
-      if (d < 85 && d > 0.1) {
-        const weight = 1 / (d * d);
-        repulseX += (dx / d) * weight * 1500;
-        repulseY += (dy / d) * weight * 1500;
-      }
-    }
-    const toCenterX = -c.x * 0.012;
-    const toCenterY = -c.y * 0.012;
-    const safeAng = Math.atan2(repulseY + toCenterY, repulseX + toCenterX);
-
-    aimX = c.x + Math.cos(safeAng) * 28;
-    aimY = c.y + Math.sin(safeAng) * 28;
-    desiredGas = minD < 55 ? 0.92 : 0.65;
-  } else if (c.target) {
-    const t = c.target;
-    const dist = Math.hypot(t.x - c.x, t.y - c.y);
-    const lead = Math.min(16, dist / 1.2);
-    const futX = t.x + t.vx * lead;
-    const futY = t.y + t.vy * lead;
-
-    const toFut = Math.atan2(futY - c.y, futX - c.x);
-    const headOnRisk = Math.cos(toFut - t.ang) < -0.75 && dist < 42;
-
-    if (headOnRisk && (isLowHp || hpRatio <= t.hp / t.maxHp)) {
-      const flankSide = normAngle(toFut - c.ang) >= 0 ? 1 : -1;
-      const offsetAng = toFut + flankSide * 0.72;
-      aimX = c.x + Math.cos(offsetAng) * 24;
-      aimY = c.y + Math.sin(offsetAng) * 24;
-    } else {
-      const perpX = -Math.sin(t.ang), perpY = Math.cos(t.ang);
-      const sideSign = ((c.x - t.x) * perpX + (c.y - t.y) * perpY) >= 0 ? 1 : -1;
-      const flankOffset = dist > 20 ? 3.4 : 0;
-      aimX = futX + perpX * sideSign * flankOffset;
-      aimY = futY + perpY * sideSign * flankOffset;
-    }
-    desiredGas = isLowHp ? 0.78 : 0.86;
-  }
-
-  const wallRatio = Math.hypot(c.x / ARENA.rx, c.y / ARENA.ry);
-  if (wallRatio > 0.76) {
-    const toCenter = Math.atan2(-c.y, -c.x);
-    const wantRaw = Math.atan2(aimY - c.y, aimX - c.x);
-    const blend = Math.min(1, (wallRatio - 0.76) * 5.5);
-    const finalAng = Math.atan2(
-      Math.sin(wantRaw) * (1 - blend) + Math.sin(toCenter) * blend,
-      Math.cos(wantRaw) * (1 - blend) + Math.cos(toCenter) * blend
-    );
-    aimX = c.x + Math.cos(finalAng) * 24;
-    aimY = c.y + Math.sin(finalAng) * 24;
-    desiredGas = Math.min(desiredGas, 0.72);
-  }
-
-  const want = Math.atan2(aimY - c.y, aimX - c.x);
-  const d = normAngle(want - c.ang);
-  const turn = Math.max(-1, Math.min(1, d * 1.9));
-  const gas = Math.abs(d) > 1.7 ? 0.38 : desiredGas;
-  const drift = Math.abs(d) > 1.15 && spd > 0.42;
-
-  return { gas, turn, drift };
+function returnToMainMenu() {
+  running = false;
+  paused = false;
+  pauseMenu.style.display = 'none';
+  clearArenaEntities();
+  resultBanner.classList.add('hidden');
+  titleEl.textContent = 'WISCONSIN DERBY 1990';
+  titleEl.style.color = '#f39c12';
+  btn.textContent = 'ВЫЕХАТЬ НА АРЕНУ';
+  overlay.style.display = 'flex';
+  if (typeof window.updateMenuPreviewCar === 'function') window.updateMenuPreviewCar();
+  if (!menuAnimId) menuIdleLoop();
 }
 
 function updateCar(c) {
   if (c.cd > 0) c.cd--;
+  if (c.invuln > 0) c.invuln--;
 
-  if (!c.dead && c.hp < c.maxHp * 0.5 && Math.random() < 0.35) {
-    const hx = c.x + Math.cos(c.ang) * 1.4;
-    const hy = c.y + Math.sin(c.ang) * 1.4;
-    addSmoke3D(hx, hy, c.hp < c.maxHp * 0.25);
-  } else if (c.dead && Math.random() < 0.25) {
-    addSmoke3D(c.x, c.y, true);
+  if (!c.dead && c.hp < c.maxHp * 0.55 && Math.random() < 0.25) {
+    addSmoke(c.x + Math.cos(c.ang) * 1.4, c.z + Math.sin(c.ang) * 1.4, c.hp < c.maxHp * 0.25);
+  } else if (c.dead && Math.random() < 0.18) {
+    addSmoke(c.x, c.z, true);
   }
 
   c.ang += c.vang;
   c.vang *= 0.80;
 
   if (c.dead) {
-    c.vx *= 0.90; c.vy *= 0.90;
-    c.x += c.vx; c.y += c.vy;
-    syncCarMesh(c, 0, 0);
+    c.vx *= 0.90; c.vz *= 0.90;
+    c.x += c.vx; c.z += c.vz;
+    c.mesh.group.position.set(c.x, 0, c.z);
+    c.mesh.group.rotation.y = -c.ang;
     return;
   }
 
   let gas = 0, turn = 0, drift = false;
+  const diff = DIFF_CONFIG[window.GameSettings.selectedDiff] || DIFF_CONFIG.normal;
+
   if (c.isPlayer) {
     if (keys['KeyW'] || keys['ArrowUp']) gas += 1;
-    if (keys['KeyS'] || keys['ArrowDown']) gas -= 0.75;
+    if (keys['KeyS'] || keys['ArrowDown']) gas -= 0.72;
     if (keys['KeyA'] || keys['ArrowLeft']) turn -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) turn += 1;
     if (keys['Space']) drift = true;
   } else {
+    c.aiT--;
+    const hpRatio = c.hp / c.maxHp;
+    const isLowHp = hpRatio < 0.42;
+
     if (c.aiRev > 0) {
       c.aiRev--;
-      gas = -0.78;
-      turn = c.aiTurn;
+      gas = -0.65 * diff.gasMult;
+      turn = c.aiTurn || 0.75;
     } else {
-      const cmd = computeAI(c);
-      gas = cmd.gas;
-      turn = cmd.turn;
-      drift = cmd.drift;
+      const threat = Math.random() < diff.dodgeChance ? findIncomingThreat(c) : null;
+      const distEdge = Math.hypot(c.x / ARENA.rx, c.z / ARENA.ry);
+
+      if (distEdge > 0.84) {
+        const want = Math.atan2(-c.z, -c.x);
+        let d = want - c.ang;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        turn = Math.max(-1, Math.min(1, d * 2.2));
+        gas = 0.65 * diff.gasMult;
+      } else if (threat && (isLowHp || c.role === 'survivor' || Math.random() < 0.7)) {
+        const toThreat = Math.atan2(threat.z - c.z, threat.x - c.x);
+        const dodgeAng = toThreat + (Math.PI / 2) * (c.aiTurn >= 0 ? 1 : -1);
+        let d = dodgeAng - c.ang;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        turn = Math.max(-1, Math.min(1, d * 2.5));
+        gas = 0.85 * diff.gasMult;
+        if (Math.abs(d) > 0.85 && Math.hypot(c.vx, c.vz) > 0.45) drift = true;
+      } else if (isLowHp) {
+        let nearest = null, minD = Infinity;
+        for (const o of cars) {
+          if (o === c || o.dead) continue;
+          const dist = Math.hypot(o.x - c.x, o.z - c.z);
+          if (dist < minD) { minD = dist; nearest = o; }
+        }
+        if (nearest && minD < 48) {
+          const away = Math.atan2(c.z - nearest.z, c.x - nearest.x);
+          let d = away - c.ang;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          turn = Math.max(-1, Math.min(1, d * 2.1));
+          gas = 0.78 * diff.gasMult;
+        } else {
+          const orbitAng = Math.atan2(c.z, c.x) + Math.PI * 0.55;
+          const tx = Math.cos(orbitAng) * ARENA.rx * 0.55;
+          const tz = Math.sin(orbitAng) * ARENA.ry * 0.55;
+          const want = Math.atan2(tz - c.z, tx - c.x);
+          let d = want - c.ang;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          turn = Math.max(-1, Math.min(1, d * 1.8));
+          gas = 0.65 * diff.gasMult;
+        }
+      } else {
+        if (!c.target || c.target.dead || c.aiT <= 0) {
+          const list = cars.filter(x => !x.dead && x !== c);
+          list.sort((a, b) => (a.hp * 0.9 + Math.hypot(a.x - c.x, a.z - c.z)) - (b.hp * 0.9 + Math.hypot(b.x - c.x, b.z - c.z)));
+          const pickIdx = Math.min(list.length - 1, Math.floor(Math.random() * Math.min(3, list.length)));
+          c.target = list[pickIdx];
+          c.aiT = 95 + Math.random() * 85;
+          c.aiTurn = Math.random() > 0.5 ? 1 : -1;
+        }
+        if (c.target) {
+          const sideOffX = -Math.sin(c.target.ang) * 1.4;
+          const sideOffZ = Math.cos(c.target.ang) * 1.4;
+          const tx = c.target.x + c.target.vx * 11 + sideOffX;
+          const tz = c.target.z + c.target.vz * 11 + sideOffZ;
+          const want = Math.atan2(tz - c.z, tx - c.x);
+          let d = want - c.ang;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          turn = Math.max(-1, Math.min(1, d * 2.1));
+          gas = (Math.abs(d) > 1.6 ? 0.42 : 0.78) * diff.gasMult;
+          if (Math.abs(d) > 1.0 && Math.hypot(c.vx, c.vz) > 0.55) drift = true;
+        }
+      }
     }
   }
 
-  const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
-  const rx = -fy, ry = fx;
+  const fx = Math.cos(c.ang), fz = Math.sin(c.ang);
+  const rx = -fz, rz = fx;
 
-  const power = c.basePower * (0.6 + 0.4 * (c.hp / c.maxHp));
+  const power = c.spec.power * (0.62 + 0.38 * (c.hp / c.maxHp));
   c.vx += fx * gas * power;
-  c.vy += fy * gas * power;
+  c.vz += fz * gas * power;
 
-  const fSpd = c.vx * fx + c.vy * fy;
-  const lSpd = c.vx * rx + c.vy * ry;
+  const fSpd = c.vx * fx + c.vz * fz;
+  const lSpd = c.vx * rx + c.vz * rz;
 
-  const grip = drift ? 0.92 : 0.72;
-  const drag = drift ? 0.966 : 0.976;
+  const grip = drift ? 0.915 : 0.72;
+  const drag = drift ? 0.964 : 0.974;
 
   c.vx = (fx * fSpd + rx * lSpd * grip) * drag;
-  c.vy = (fy * fSpd + ry * lSpd * grip) * drag;
+  c.vz = (fz * fSpd + rz * lSpd * grip) * drag;
 
-  const spd = Math.hypot(c.vx, c.vy);
+  const spd = Math.hypot(c.vx, c.vz);
   if (spd > 0.025) {
-    const dir = fSpd >= -0.015 ? 1 : -1;
-    const steerRate = drift ? c.driftSteerRate : c.steerRate;
-    const pull = (c.hp < c.maxHp * 0.4 && gas > 0) ? c.driftBias : 0;
-    c.ang += (turn * steerRate * Math.min(1, spd / 0.16) * dir) + pull;
+    const dir = fSpd >= -0.02 ? 1 : -1;
+    const steerRate = drift ? c.spec.driftSteer : c.spec.steer;
+    const pull = (c.hp < c.maxHp * 0.35 && gas > 0) ? c.driftBias : 0;
+    c.ang += (turn * steerRate * Math.min(1, spd / 0.25) * dir) + pull;
   }
 
   c.x += c.vx;
-  c.y += c.vy;
+  c.z += c.vz;
 
-  if (Math.abs(lSpd) > 0.15 || (drift && spd > 0.2)) {
-    const bx = c.x - fx * 1.5, by = c.y - fy * 1.5;
-    addSkid3D(bx - rx * 0.95, by - ry * 0.95, c.ang);
-    addSkid3D(bx + rx * 0.95, by + ry * 0.95, c.ang);
-    if (Math.random() < 0.45) {
-      spawnParticle(bx, 0.25, by, (Math.random() - 0.5) * 0.09, 0.06, (Math.random() - 0.5) * 0.09, 0x6e533b, 18, true);
-    }
+  if ((Math.abs(lSpd) > 0.22 || (drift && spd > 0.32)) && Math.random() < 0.65) {
+    addSkid(c.x - fx * 1.4 - rx * 0.9, c.z - fz * 1.4 - rz * 0.9, c.ang);
+    addSkid(c.x - fx * 1.4 + rx * 0.9, c.z - fz * 1.4 + rz * 0.9, c.ang);
   }
 
-  const nx = c.x / (ARENA.rx - 2.4);
-  const ny = c.y / (ARENA.ry - 2.4);
-  if (Math.hypot(nx, ny) > 1) {
-    const a = Math.atan2(ny, nx);
-    c.x = Math.cos(a) * (ARENA.rx - 2.4);
-    c.y = Math.sin(a) * (ARENA.ry - 2.4);
-    const impact = Math.hypot(c.vx, c.vy);
-    c.vx *= -0.35;
-    c.vy *= -0.35;
-    c.vang += (Math.random() - 0.5) * 0.05;
+  const nx = c.x / (ARENA.rx - 2.6);
+  const nz = c.z / (ARENA.ry - 2.6);
+  if (Math.hypot(nx, nz) > 1) {
+    const a = Math.atan2(nz, nx);
+    c.x = Math.cos(a) * (ARENA.rx - 2.6);
+    c.z = Math.sin(a) * (ARENA.ry - 2.6);
+    const impact = Math.hypot(c.vx, c.vz);
+    c.vx *= -0.32;
+    c.vz *= -0.32;
+    c.vang += (Math.random() - 0.5) * 0.04;
     if (!c.isPlayer) {
       c.aiRev = 32;
-      const toCenter = Math.atan2(-c.y, -c.x);
-      c.aiTurn = normAngle(toCenter - c.ang) > 0 ? -0.9 : 0.9;
+      c.aiTurn = Math.random() > 0.5 ? 0.85 : -0.85;
     }
-    if (impact > 0.18) addSparks3D(c.x, c.y, 6);
+    if (impact > 0.28) addSparks(c.x, c.z, 6);
   }
 
-  syncCarMesh(c, gas, turn);
-}
-
-function syncCarMesh(c, gas, turn) {
-  c.mesh.group.position.set(c.x, 0, c.y);
+  c.mesh.group.visible = c.invuln > 0 ? (Math.floor(c.invuln / 5) % 2 === 0) : true;
+  c.mesh.group.position.set(c.x, 0, c.z);
   c.mesh.group.rotation.y = -c.ang;
-
-  const targetRoll = -turn * Math.min(0.12, Math.hypot(c.vx, c.vy) * 0.16);
-  const targetPitch = -gas * 0.04;
-  c.roll += (targetRoll - c.roll) * 0.16;
-  c.pitch += (targetPitch - c.pitch) * 0.16;
-  c.mesh.group.rotation.x = c.roll;
-  c.mesh.group.rotation.z = c.pitch;
+  c.mesh.group.rotation.x = THREE.MathUtils.lerp(c.mesh.group.rotation.x, -turn * Math.min(0.11, spd * 0.14), 0.18);
+  c.mesh.group.rotation.z = THREE.MathUtils.lerp(c.mesh.group.rotation.z, -gas * 0.04, 0.18);
 
   c.mesh.wheels[0].rotation.y = -turn * 0.42;
   c.mesh.wheels[1].rotation.y = -turn * 0.42;
-
-  if (c.dead) {
-    c.mesh.bodyMat.color.setHex(0x2b2623);
-  }
+  c.mesh.wheels.forEach(w => { w.rotation.z -= fSpd * 0.45; });
 }
 
 function getAxes(c) {
   const cos = Math.cos(c.ang), sin = Math.sin(c.ang);
-  return [{ x: cos, y: sin }, { x: -sin, y: cos }];
+  return [{ x: cos, z: sin }, { x: -sin, z: cos }];
 }
 
 function project(c, axis) {
   const cos = Math.cos(c.ang), sin = Math.sin(c.ang);
   const hw = CAR_W * 0.5, hh = CAR_H * 0.5;
-  const r = Math.abs(axis.x * cos + axis.y * sin) * hw +
-            Math.abs(axis.x * -sin + axis.y * cos) * hh;
-  const center = c.x * axis.x + c.y * axis.y;
+  const r = Math.abs(axis.x * cos + axis.z * sin) * hw + Math.abs(axis.x * -sin + axis.z * cos) * hh;
+  const center = c.x * axis.x + c.z * axis.z;
   return { min: center - r, max: center + r };
 }
 
@@ -900,7 +687,7 @@ function checkHits() {
   for (let i = 0; i < cars.length; i++) {
     for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 6.8) continue;
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 6.5) continue;
 
       const axes = [...getAxes(a), ...getAxes(b)];
       let minOverlap = Infinity;
@@ -911,81 +698,71 @@ function checkHits() {
         const p2 = project(b, ax);
         const ov = Math.min(p1.max, p2.max) - Math.max(p1.min, p2.min);
         if (ov <= 0) { minOverlap = 0; break; }
-        if (ov < minOverlap) {
-          minOverlap = ov;
-          mtv = ax;
-        }
+        if (ov < minOverlap) { minOverlap = ov; mtv = ax; }
       }
 
       if (minOverlap > 0 && mtv) {
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const sign = (dx * mtv.x + dy * mtv.y) >= 0 ? 1 : -1;
-        const nx = mtv.x * sign, ny = mtv.y * sign;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const sign = (dx * mtv.x + dz * mtv.z) >= 0 ? 1 : -1;
+        const nx = mtv.x * sign, nz = mtv.z * sign;
 
-        const totalMass = a.mass + b.mass;
-        const ratioA = b.mass / totalMass;
-        const ratioB = a.mass / totalMass;
+        a.x -= nx * minOverlap * 0.5;
+        a.z -= nz * minOverlap * 0.5;
+        b.x += nx * minOverlap * 0.5;
+        b.z += nz * minOverlap * 0.5;
 
-        a.x -= nx * minOverlap * ratioA;
-        a.y -= ny * minOverlap * ratioA;
-        b.x += nx * minOverlap * ratioB;
-        b.y += ny * minOverlap * ratioB;
-
-        const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
-        const rv = -(rvx * nx + rvy * ny);
+        const rvx = b.vx - a.vx, rvz = b.vz - a.vz;
+        const rv = -(rvx * nx + rvz * nz);
 
         if (rv > 0) {
-          const impulse = rv * 0.72;
-          a.vx -= nx * impulse * (2 * ratioA);
-          a.vy -= ny * impulse * (2 * ratioA);
-          b.vx += nx * impulse * (2 * ratioB);
-          b.vy += ny * impulse * (2 * ratioB);
+          const totalMass = a.spec.mass + b.spec.mass;
+          const ratioA = b.spec.mass / totalMass;
+          const ratioB = a.spec.mass / totalMass;
+          const impulse = rv * 1.48;
 
-          const cx = (a.x + b.x) * 0.5, cy = (a.y + b.y) * 0.5;
-          const torqueA = ((cx - a.x) * ny - (cy - a.y) * nx) * impulse * 0.038;
-          const torqueB = ((cx - b.x) * -ny - (cy - b.y) * -nx) * impulse * 0.038;
-          a.vang -= torqueA;
-          b.vang -= torqueB;
+          a.vx -= nx * impulse * ratioA; a.vz -= nz * impulse * ratioA;
+          b.vx += nx * impulse * ratioB; b.vz += nz * impulse * ratioB;
 
-          if (!a.isPlayer) a.aiT = Math.min(a.aiT, 15);
-          if (!b.isPlayer) b.aiT = Math.min(b.aiT, 15);
+          const cx = (a.x + b.x) * 0.5, cz = (a.z + b.z) * 0.5;
+          a.vang -= ((cx - a.x) * nz - (cz - a.z) * nx) * impulse * ratioA * 0.032;
+          b.vang -= ((cx - b.x) * -nz - (cz - b.z) * -nx) * impulse * ratioB * 0.032;
 
-          if (rv > 0.12) {
-            addSparks3D(cx, cy, Math.min(24, Math.floor(rv * 32)));
+          if (rv > 0.16) {
+            addSparks(cx, cz, Math.min(22, Math.floor(rv * 28)));
             if (a.isPlayer || b.isPlayer) {
-              shake = Math.min(1.1, rv * 1.4);
-              if (rv > 0.4) hitStop = 2;
+              shake = Math.min(1.5, rv * 1.6);
+              if (rv > 0.55) hitStop = 2;
             }
 
-            const af = Math.cos(a.ang) * nx + Math.sin(a.ang) * ny;
-            const bf = -(Math.cos(b.ang) * nx + Math.sin(b.ang) * ny);
-            const baseDmg = rv * 48;
+            const af = Math.cos(a.ang) * nx + Math.sin(a.ang) * nz;
+            const bf = -(Math.cos(b.ang) * nx + Math.sin(b.ang) * nz);
+            const dmg = rv * 46;
 
-            if (!a.dead && a.cd === 0) {
+            if (!a.dead && a.cd === 0 && a.invuln === 0) {
               const multA = Math.abs(af) > 0.65 ? 0.5 : 1.4;
-              const dA = Math.round(baseDmg * multA * b.dmgMult);
-              a.hp = Math.max(0, a.hp - dA);
+              a.hp = Math.max(0, a.hp - Math.round(dmg * multA * b.spec.dmgMult));
               a.cd = 12;
               updateHpSprite(a);
             }
-            if (!b.dead && b.cd === 0) {
+            if (!b.dead && b.cd === 0 && b.invuln === 0) {
               const multB = Math.abs(bf) > 0.65 ? 0.5 : 1.4;
-              const dB = Math.round(baseDmg * multB * a.dmgMult);
-              b.hp = Math.max(0, b.hp - dB);
+              b.hp = Math.max(0, b.hp - Math.round(dmg * multB * a.spec.dmgMult));
               b.cd = 12;
               updateHpSprite(b);
             }
 
             if (!a.dead && a.hp <= 0) {
               a.dead = true;
+              a.mesh.bodyMat.color.setHex(0x2b2623);
               updateHpSprite(a);
-              addSparks3D(a.x, a.y, 28);
+              addSparks(a.x, a.z, 26);
               if (b.isPlayer) kills++;
             }
             if (!b.dead && b.hp <= 0) {
               b.dead = true;
+              b.mesh.bodyMat.color.setHex(0x2b2623);
               updateHpSprite(b);
-              addSparks3D(b.x, b.y, 28);
+              addSparks(b.x, b.z, 26);
               if (a.isPlayer) kills++;
             }
           }
@@ -996,38 +773,39 @@ function checkHits() {
 }
 
 function drawRadar() {
-  const rw = radarCanvas.width, rh = radarCanvas.height;
-  rctx.clearRect(0, 0, rw, rh);
-
-  const cx = rw / 2, cy = rh / 2;
-  const scaleX = (rw - 24) / (ARENA.rx * 2);
-  const scaleY = (rh - 24) / (ARENA.ry * 2);
+  rctx.clearRect(0, 0, 220, 150);
+  rctx.save();
+  rctx.translate(110, 75);
 
   rctx.beginPath();
-  rctx.ellipse(cx, cy, ARENA.rx * scaleX, ARENA.ry * scaleY, 0, 0, Math.PI * 2);
+  rctx.ellipse(0, 0, 98, 64, 0, 0, Math.PI * 2);
   rctx.fillStyle = '#3f2f21';
   rctx.fill();
-  rctx.strokeStyle = '#7a5c43';
   rctx.lineWidth = 2;
+  rctx.strokeStyle = '#7a5c43';
   rctx.stroke();
 
-  cars.forEach(c => {
-    const mx = cx + c.x * scaleX;
-    const my = cy + c.y * scaleY;
+  const sx = 98 / ARENA.rx;
+  const sy = 64 / ARENA.ry;
+
+  for (const c of cars) {
+    const rx = c.x * sx;
+    const ry = c.z * sy;
+    rctx.fillStyle = c.dead ? '#555' : (c.isPlayer ? '#3498db' : (c.hp < c.maxHp * 0.42 ? '#f39c12' : '#e74c3c'));
     rctx.beginPath();
-    rctx.arc(mx, my, c.isPlayer ? 4.5 : 3.2, 0, Math.PI * 2);
-    rctx.fillStyle = c.dead ? '#555' : (c.isPlayer ? '#3498db' : c.color);
+    rctx.arc(rx, ry, c.isPlayer ? 4.2 : 3.2, 0, Math.PI * 2);
     rctx.fill();
-    if (c.isPlayer) {
+
+    if (c.isPlayer && !c.dead) {
       rctx.strokeStyle = '#fff';
-      rctx.lineWidth = 1.2;
-      rctx.stroke();
+      rctx.lineWidth = 1.5;
       rctx.beginPath();
-      rctx.moveTo(mx, my);
-      rctx.lineTo(mx + Math.cos(c.ang) * 10, my + Math.sin(c.ang) * 10);
+      rctx.moveTo(rx, ry);
+      rctx.lineTo(rx + Math.cos(c.ang) * 10, ry + Math.sin(c.ang) * 10);
       rctx.stroke();
     }
-  });
+  }
+  rctx.restore();
 }
 
 function startGame() {
@@ -1035,69 +813,73 @@ function startGame() {
     cancelAnimationFrame(menuAnimId);
     menuAnimId = null;
   }
+  if (previewCarGroup) {
+    scene.remove(previewCarGroup);
+    previewCarGroup = null;
+  }
 
   kills = 0;
   shake = 0;
   hitStop = 0;
   paused = false;
   pauseMenu.style.display = 'none';
-  for (const k in keys) keys[k] = false;
+  clearArenaEntities();
 
-  cars.forEach(c => scene.remove(c.mesh.group));
-  particles.forEach(p => scene.remove(p.mesh));
-  skidMeshes.forEach(s => scene.remove(s));
-  cars = [];
-  particles = [];
-  skidMeshes = [];
-
-  const clsSpec = CAR_CLASSES[selectedClass];
+  const st = window.GameSettings;
+  const clsSpec = CAR_CLASSES[st.selectedClass];
   hudCarName.textContent = clsSpec.name;
 
-  // Игрок
-  const px = -ARENA.rx * 0.78;
-  const py = 0;
-  cars.push(makeCar(px, py, 0, selectedColor, clsSpec.num, true, 'player', selectedClass));
+  cars.push(makeCar(-110, 0, 0, st.selectedColor, clsSpec.num, true, st.selectedClass));
 
-  // Динамическая расстановка соперников
-  const enemyPalette = [
-    { color: '#c0392b', num: '13', style: 'hunter' },
-    { color: '#d4ac0d', num: '42', style: 'survivor' },
-    { color: '#27ae60', num: '88', style: 'balanced' },
-    { color: '#8e44ad', num: '09', style: 'survivor' },
-    { color: '#d35400', num: '54', style: 'hunter' },
-    { color: '#16a085', num: '21', style: 'balanced' },
-    { color: '#e84393', num: '66', style: 'survivor' },
-    { color: '#f39c12', num: '99', style: 'balanced' },
-    { color: '#7f8c8d', num: '34', style: 'hunter' },
-    { color: '#2ecc71', num: '17', style: 'balanced' },
-    { color: '#e74c3c', num: '05', style: 'hunter' }
-  ];
+  const botPalette = ['#c0392b', '#d4ac0d', '#27ae60', '#8e44ad', '#d35400', '#16a085', '#e84393', '#6c5ce7', '#00b894', '#fdcb6e', '#e17055'];
+  const botNums = ['13', '42', '88', '09', '54', '21', '66', '99', '17', '33', '71'];
 
-  for (let i = 0; i < selectedCount; i++) {
-    const preset = enemyPalette[i % enemyPalette.length];
-    const frac = (i + 1) / (selectedCount + 1);
-    const angle = -Math.PI * 0.85 + frac * Math.PI * 1.7;
-    const rad = (i % 3 === 2 && selectedCount > 8) ? 0.45 : 0.78;
-    const ex = Math.cos(angle) * ARENA.rx * rad;
-    const ey = Math.sin(angle) * ARENA.ry * rad;
-    const eAng = Math.atan2(-ey, -ex);
-    cars.push(makeCar(ex, ey, eAng, preset.color, preset.num, false, preset.style, 'muscle'));
+  for (let i = 0; i < st.selectedCount; i++) {
+    const angle = ((i + 1) / (st.selectedCount + 1)) * Math.PI * 2;
+    const bx = Math.cos(angle) * (ARENA.rx * 0.68);
+    const bz = Math.sin(angle) * (ARENA.ry * 0.68);
+    const faceAng = Math.atan2(-bz, -bx);
+    let bColor = botPalette[i % botPalette.length];
+    if (bColor.toLowerCase() === st.selectedColor.toLowerCase()) bColor = '#95a5a6';
+    cars.push(makeCar(bx, bz, faceAng, bColor, botNums[i % botNums.length], false, st.selectedClass));
   }
-
-  const p = cars[0];
-  camPos.set(p.x - Math.cos(p.ang) * 14.5, 6.2, p.y - Math.sin(p.ang) * 14.5);
-  camLook.set(p.x + Math.cos(p.ang) * 8, 1.2, p.y + Math.sin(p.ang) * 8);
 
   running = true;
   overlay.style.display = 'none';
   requestAnimationFrame(loop);
 }
 
-const camPos = new THREE.Vector3(-100, 12, 0);
-const camLook = new THREE.Vector3(0, 1, 0);
+function endMatch(isVictory, prizeAmount) {
+  running = false;
+  paused = false;
+  pauseMenu.style.display = 'none';
+
+  resultBanner.classList.remove('hidden');
+  if (isVictory) {
+    saveCareerProgress(prizeAmount);
+    titleEl.textContent = 'ПОБЕДА В ДЕРБИ!';
+    titleEl.style.color = '#2ecc71';
+    resultBanner.className = 'result-banner win';
+    resultBanner.innerHTML = 'Ты остался последним на ходу (нокаутов: <b>' + kills + '</b>)! Заработано <b>+$' + prizeAmount + '</b>';
+  } else {
+    titleEl.textContent = 'КУЗОВ В ХЛАМ!';
+    titleEl.style.color = '#e74c3c';
+    resultBanner.className = 'result-banner lose';
+    resultBanner.innerHTML = 'Твоя машина заглохла (нокаутов: <b>' + kills + '</b>). Призовые <b>$' + prizeAmount + '</b> достались сопернику.';
+  }
+
+  btn.textContent = 'ВЫЕХАТЬ СНОВА';
+  overlay.style.display = 'flex';
+  if (!menuAnimId) menuIdleLoop();
+}
 
 function loop() {
-  if (!running || paused) return;
+  if (!running) return;
+  if (paused) {
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+    return;
+  }
 
   if (hitStop > 0) {
     hitStop--;
@@ -1110,92 +892,100 @@ function loop() {
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
+    p.vy -= p.grav;
     p.mesh.position.x += p.vx;
     p.mesh.position.y += p.vy;
     p.mesh.position.z += p.vz;
-    if (!p.isSmoke) p.vy -= 0.025;
-    else p.mesh.scale.addScalar(0.035);
     p.life--;
-    p.mesh.material.opacity = (p.life / p.maxLife) * (p.isSmoke ? 0.5 : 1);
+    p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
     if (p.life <= 0) {
       scene.remove(p.mesh);
       particles.splice(i, 1);
     }
   }
 
-  const p = cars[0];
-  const distBack = camMode === 0 ? 14.5 : 22;
-  const heightUp = camMode === 0 ? 6.2 : 13.5;
-  const desiredCam = new THREE.Vector3(
-    p.x - Math.cos(p.ang) * distBack,
-    heightUp,
-    p.y - Math.sin(p.ang) * distBack
-  );
-  camPos.lerp(desiredCam, 0.14);
+  for (let i = skidMeshes.length - 1; i >= 0; i--) {
+    const s = skidMeshes[i];
+    s.life--;
+    s.mesh.material.opacity = (s.life / 220) * 0.45;
+    if (s.life <= 0) {
+      scene.remove(s.mesh);
+      skidMeshes.splice(i, 1);
+    }
+  }
 
-  let sx = 0, sy = 0;
+  const p = cars[0];
+  const camDist = camMode === 0 ? 15.5 : 26;
+  const camHeight = camMode === 0 ? 6.8 : 13.5;
+
+  const targetCamX = p.x - Math.cos(p.ang) * camDist;
+  const targetCamZ = p.z - Math.sin(p.ang) * camDist;
+  camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetCamX, 0.14);
+  camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetCamZ, 0.14);
+  camera.position.y = THREE.MathUtils.lerp(camera.position.y, camHeight, 0.14);
+
   if (shake > 0.02) {
-    sx = (Math.random() - 0.5) * shake;
-    sy = (Math.random() - 0.5) * shake;
+    camera.position.x += (Math.random() - 0.5) * shake;
+    camera.position.y += (Math.random() - 0.5) * shake;
     shake *= 0.82;
   } else {
     shake = 0;
   }
 
-  camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
-  const desiredLook = new THREE.Vector3(
-    p.x + Math.cos(p.ang) * 8,
-    1.2,
-    p.y + Math.sin(p.ang) * 8
-  );
-  camLook.lerp(desiredLook, 0.22);
-  camera.lookAt(camLook);
+  camera.lookAt(p.x + Math.cos(p.ang) * 7, 1.4, p.z + Math.sin(p.ang) * 7);
 
-  renderer.render(scene, camera);
   drawRadar();
+  renderer.render(scene, camera);
 
-  const total = cars.length;
+  const totalCars = cars.length;
   const left = cars.filter(c => !c.isPlayer && !c.dead).length;
   const hpPct = Math.max(0, (p.hp / p.maxHp) * 100);
   hpBar.style.width = hpPct + '%';
   hpBar.style.background = hpPct > 50 ? '#2ecc71' : (hpPct > 25 ? '#f39c12' : '#e74c3c');
-  hpNum.textContent = Math.ceil(p.hp) + '/' + p.maxHp;
-  aliveEl.textContent = (left + (p.dead ? 0 : 1)) + ' / ' + total;
+  hpNum.textContent = Math.max(0, p.hp) + '/' + p.maxHp;
+  aliveEl.textContent = (left + (p.dead ? 0 : 1)) + ' / ' + totalCars;
   killsEl.textContent = kills;
 
+  const currentPrize = calcPrize();
   if (p.dead) {
-    const prize = calcPrize();
-    showMainMenu('lose', 'Твоя машина заглохла и уезжает в утиль (нокаутов: <b>' + kills + '</b>). Призовые <b>$' + prize + '</b> достались другому.');
+    endMatch(false, currentPrize);
     return;
   }
   if (left === 0) {
-    const prize = calcPrize();
-    playerBank += prize;
-    playerWins += 1;
-    safeStorage.set('wd1990_bank', playerBank);
-    safeStorage.set('wd1990_wins', playerWins);
-
-    showMainMenu('win', 'Ты остался последним на ходу (нокаутов: <b>' + kills + '</b>)! Зачислено <b>+$' + prize + '</b> в банк.');
+    endMatch(true, currentPrize);
     return;
   }
+
   requestAnimationFrame(loop);
 }
 
-// Плавный облёт 3D-арены камерой на фоне главного меню
-function menuBackgroundLoop() {
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Escape' && running) togglePause();
+  if (e.code === 'KeyR' && running && !paused) resetPlayerCar();
+  if (e.code === 'KeyC' && running && !paused) camMode = (camMode + 1) % 2;
+  if (!running && e.code === 'Enter') startGame();
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+btn.addEventListener('click', startGame);
+pauseBtnHud.addEventListener('click', togglePause);
+btnResume.addEventListener('click', togglePause);
+btnResetCar.addEventListener('click', () => { togglePause(); resetPlayerCar(); });
+btnRestart.addEventListener('click', () => { togglePause(); startGame(); });
+btnMainMenu.addEventListener('click', returnToMainMenu);
+
+function menuIdleLoop() {
   if (running) {
     menuAnimId = null;
     return;
   }
-  menuOrbitAngle += 0.0025;
-  camera.position.set(
-    Math.cos(menuOrbitAngle) * 165,
-    78,
-    Math.sin(menuOrbitAngle) * 165
-  );
-  camera.lookAt(0, 0, 0);
+  menuOrbitAngle += 0.008;
+  camera.position.set(Math.cos(menuOrbitAngle) * 14, 6.2, Math.sin(menuOrbitAngle) * 14);
+  camera.lookAt(0, 1.3, 0);
   renderer.render(scene, camera);
-  menuAnimId = requestAnimationFrame(menuBackgroundLoop);
+  menuAnimId = requestAnimationFrame(menuIdleLoop);
 }
 
-menuAnimId = requestAnimationFrame(menuBackgroundLoop);
+menuIdleLoop();
+
