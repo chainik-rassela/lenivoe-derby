@@ -966,6 +966,8 @@ function endMatch(isVictory, prizeAmount) {
 
   btn.textContent = 'ВЫЕХАТЬ СНОВА';
   overlay.style.display = 'flex';
+  clearArenaEntities();
+  if (typeof window.updateMenuPreviewCar === 'function') window.updateMenuPreviewCar();
   if (!menuAnimId) menuIdleLoop();
 }
 
@@ -1152,7 +1154,7 @@ function menuIdleLoop() {
   }
   menuOrbitAngle += 0.008;
   camera.position.set(Math.cos(menuOrbitAngle) * 14, 6.2, Math.sin(menuOrbitAngle) * 14);
-  camera.lookAt(0, 1.3, 0);
+  camera.lookAt(3.6, 1.2, 0);
   renderer.render(scene, camera);
   menuAnimId = requestAnimationFrame(menuIdleLoop);
 }
