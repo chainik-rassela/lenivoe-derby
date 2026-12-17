@@ -668,4 +668,7 @@ h1 {
     font-size: 16px;
   }
 }
+  #pause-menu {
+    backdrop-filter: none;
+  }
 
