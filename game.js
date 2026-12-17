@@ -76,17 +76,53 @@ dirLight.shadow.camera.top = dCam;
 dirLight.shadow.camera.bottom = -dCam;
 scene.add(dirLight);
 
-function createDirtTexture() {
+const SEASON_THEMES = {
+  summer: {
+    sky: 0x1f2b19, fog: 0x1f2b19, grass: 0x24331d,
+    dirtBase: '#4a3828', speck1: 'rgba(30,20,12,0.28)', speck2: 'rgba(110,85,60,0.22)',
+    ring: 0x7a624b, wallA: 0x2c2724, wallB: 0xc0392b,
+    hemiTop: 0xffeeb1, hemiBot: 0x3f2f21, sunColor: 0xfff2d6, sunInt: 0.95,
+    gripMult: 1.0, skidColor: 0x1a120b, weather: 'none', treeFoliage: 0x2d5a27, snowCap: false
+  },
+  autumn: {
+    sky: 0x2b2116, fog: 0x2b2116, grass: 0x4d3518,
+    dirtBase: '#3a2a1d', speck1: 'rgba(20,14,8,0.32)', speck2: 'rgba(145,85,25,0.25)',
+    ring: 0x8c5a2b, wallA: 0x2b221a, wallB: 0xb85d19,
+    hemiTop: 0xffd599, hemiBot: 0x3b2818, sunColor: 0xffcf87, sunInt: 0.85,
+    gripMult: 0.96, skidColor: 0x170f08, weather: 'leaves', treeFoliage: 0xd35400, snowCap: false
+  },
+  winter: {
+    sky: 0x1b2631, fog: 0x1b2631, grass: 0xd5dfe5,
+    dirtBase: '#b8c6d1', speck1: 'rgba(130,150,168,0.30)', speck2: 'rgba(255,255,255,0.45)',
+    ring: 0x7f96a8, wallA: 0x2c3e50, wallB: 0x2980b9,
+    hemiTop: 0xd6eaf8, hemiBot: 0x5d6d7e, sunColor: 0xebf5fb, sunInt: 0.9,
+    gripMult: 1.13, skidColor: 0x6c7a89, weather: 'snow', treeFoliage: 0x1e4d3b, snowCap: true
+  },
+  spring: {
+    sky: 0x1c2e22, fog: 0x1c2e22, grass: 0x2e5932,
+    dirtBase: '#423326', speck1: 'rgba(25,18,12,0.30)', speck2: 'rgba(95,125,70,0.22)',
+    ring: 0x6e7f58, wallA: 0x262b24, wallB: 0x27ae60,
+    hemiTop: 0xe8f8f5, hemiBot: 0x364732, sunColor: 0xfff9db, sunInt: 0.98,
+    gripMult: 0.98, skidColor: 0x1b140e, weather: 'none', treeFoliage: 0x52be80, snowCap: false
+  }
+};
+
+let currentSeason = SEASON_THEMES.summer;
+let arenaRefs = null;
+let weatherSystem = null;
+let treeMeshes = [];
+
+function createSeasonTexture(theme) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#4a3828';
+  g.fillStyle = theme.dirtBase;
   g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 6500; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
     const r = 1 + Math.random() * 3.5;
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(30,20,12,0.28)' : 'rgba(110,85,60,0.22)';
+    g.fillStyle = Math.random() > 0.5 ? theme.speck1 : theme.speck2;
     g.fillRect(x, y, r, r);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -97,13 +133,13 @@ function createDirtTexture() {
 
 function buildArena3D() {
   const grassGeo = new THREE.PlaneGeometry(1000, 1000);
-  const grassMat = new THREE.MeshLambertMaterial({ color: 0x24331d });
+  const grassMat = new THREE.MeshLambertMaterial({ color: currentSeason.grass });
   const grass = new THREE.Mesh(grassGeo, grassMat);
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.15;
   scene.add(grass);
 
-  const dirtMat = new THREE.MeshLambertMaterial({ map: createDirtTexture() });
+  const dirtMat = new THREE.MeshLambertMaterial({ map: createSeasonTexture(currentSeason) });
   const arenaGeo = new THREE.CylinderGeometry(1, 1, 0.3, 84);
   const arenaMesh = new THREE.Mesh(arenaGeo, dirtMat);
   arenaMesh.scale.set(ARENA.rx, 1, ARENA.ry);
@@ -111,7 +147,7 @@ function buildArena3D() {
   arenaMesh.receiveShadow = true;
   scene.add(arenaMesh);
 
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0x7a624b, side: THREE.DoubleSide });
+  const lineMat = new THREE.MeshBasicMaterial({ color: currentSeason.ring, side: THREE.DoubleSide });
   const innerRing1 = new THREE.Mesh(new THREE.RingGeometry(28, 29.5, 64), lineMat);
   innerRing1.rotation.x = -Math.PI / 2;
   innerRing1.position.y = 0.02;
@@ -123,9 +159,9 @@ function buildArena3D() {
   scene.add(innerRing2);
 
   const segments = 120;
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0x2c2724 });
+  const wallMat = new THREE.MeshLambertMaterial({ color: currentSeason.wallA });
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x141414 });
-  const railMat = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+  const railMat = new THREE.MeshLambertMaterial({ color: currentSeason.wallB });
 
   for (let i = 0; i < segments; i++) {
     const a1 = (i / segments) * Math.PI * 2;
@@ -156,9 +192,99 @@ function buildArena3D() {
       scene.add(tire);
     }
   }
+
+  // 3D-деревья и ёлки вокруг стадиона
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a321f });
+  const foliageMat = new THREE.MeshLambertMaterial({ color: currentSeason.treeFoliage });
+  const snowCapMat = new THREE.MeshLambertMaterial({ color: 0xf0f4f8 });
+
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2 + 0.05;
+    const distMult = 1.12 + (i % 3) * 0.08;
+    const tx = Math.cos(a) * ARENA.rx * distMult;
+    const tz = Math.sin(a) * ARENA.ry * distMult;
+    const scale = 0.85 + (i % 4) * 0.22;
+
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 3.2, 7), trunkMat);
+    trunk.position.y = 1.6;
+    tree.add(trunk);
+
+    const cone1 = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.2, 8), foliageMat);
+    cone1.position.y = 4.6;
+    const cone2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.2, 8), foliageMat);
+    cone2.position.y = 7.2;
+    tree.add(cone1, cone2);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.2, 8), snowCapMat);
+    cap.position.y = 8.3;
+    cap.visible = false;
+    tree.add(cap);
+
+    tree.position.set(tx, -0.15, tz);
+    tree.scale.set(scale, scale, scale);
+    scene.add(tree);
+    treeMeshes.push(cap);
+  }
+
+  // Частицы погоды (снег или осенние листья)
+  const pCount = 950;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    pPos[i * 3] = (Math.random() - 0.5) * 420;
+    pPos[i * 3 + 1] = Math.random() * 65;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 320;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.75, transparent: true, opacity: 0.88 });
+  weatherSystem = new THREE.Points(pGeo, pMat);
+  weatherSystem.visible = false;
+  scene.add(weatherSystem);
+
+  arenaRefs = { grassMat, dirtMat, lineMat, wallMat, railMat, foliageMat };
 }
 
+window.applySeasonTheme = function(seasonKey) {
+  const theme = SEASON_THEMES[seasonKey] || SEASON_THEMES.summer;
+  currentSeason = theme;
+  scene.background.setHex(theme.sky);
+  scene.fog.color.setHex(theme.fog);
+  hemiLight.color.setHex(theme.hemiTop);
+  hemiLight.groundColor.setHex(theme.hemiBot);
+  dirLight.color.setHex(theme.sunColor);
+  dirLight.intensity = theme.sunInt;
+
+  if (arenaRefs) {
+    arenaRefs.grassMat.color.setHex(theme.grass);
+    arenaRefs.lineMat.color.setHex(theme.ring);
+    arenaRefs.wallMat.color.setHex(theme.wallA);
+    arenaRefs.railMat.color.setHex(theme.wallB);
+    arenaRefs.foliageMat.color.setHex(theme.treeFoliage);
+    if (arenaRefs.dirtMat.map) arenaRefs.dirtMat.map.dispose();
+    arenaRefs.dirtMat.map = createSeasonTexture(theme);
+    arenaRefs.dirtMat.needsUpdate = true;
+  }
+
+  treeMeshes.forEach(cap => { cap.visible = !!theme.snowCap; });
+
+  if (weatherSystem) {
+    if (theme.weather === 'snow') {
+      weatherSystem.visible = true;
+      weatherSystem.material.color.setHex(0xffffff);
+      weatherSystem.material.size = 0.7;
+    } else if (theme.weather === 'leaves') {
+      weatherSystem.visible = true;
+      weatherSystem.material.color.setHex(0xe67e22);
+      weatherSystem.material.size = 0.95;
+    } else {
+      weatherSystem.visible = false;
+    }
+  }
+};
+
 buildArena3D();
+
 
 // --- Уникальные 3D-модельки для каждого класса ---
 function createCarMesh(colorHex, num, isPlayer, classType) {
@@ -434,7 +560,7 @@ function addSkid(x, z, ang) {
     const old = skidMeshes.shift();
     scene.remove(old.mesh);
   }
-  const mat = new THREE.MeshBasicMaterial({ color: 0x1a120b, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ color: currentSeason.skidColor, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.32), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.rotation.z = -ang;
@@ -690,7 +816,7 @@ function updateCar(c) {
   const fSpd = c.vx * fx + c.vz * fz;
   const lSpd = c.vx * rx + c.vz * rz;
 
-  const grip = drift ? 0.915 : 0.72;
+  const grip = Math.min(0.955, (drift ? 0.915 : 0.72) * currentSeason.gripMult);
   const drag = drift ? 0.964 : 0.974;
 
   c.vx = (fx * fSpd + rx * lSpd * grip) * drag;
@@ -1034,6 +1160,17 @@ function loop() {
 
   cars.forEach(updateCar);
   checkHits();
+  if (weatherSystem && weatherSystem.visible) {
+    const pos = weatherSystem.geometry.attributes.position.array;
+    const fallSpd = currentSeason.weather === 'leaves' ? 0.14 : 0.24;
+    const sway = currentSeason.weather === 'leaves' ? 0.12 : 0.04;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i + 1] -= fallSpd;
+      pos[i] += Math.sin(pos[i + 1] * 0.06 + i) * sway;
+      if (pos[i + 1] < 0) pos[i + 1] = 65;
+    }
+    weatherSystem.geometry.attributes.position.needsUpdate = true;
+  }
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -1087,6 +1224,18 @@ function loop() {
   camera.lookAt(p.x + Math.cos(p.ang) * 7, 1.4, p.z + Math.sin(p.ang) * 7);
 
   drawRadar();
+  if (weatherSystem && weatherSystem.visible) {
+    const pos = weatherSystem.geometry.attributes.position.array;
+    const fallSpd = currentSeason.weather === 'leaves' ? 0.14 : 0.24;
+    const sway = currentSeason.weather === 'leaves' ? 0.12 : 0.04;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i + 1] -= fallSpd;
+      pos[i] += Math.sin(pos[i + 1] * 0.06 + i) * sway;
+      if (pos[i + 1] < 0) pos[i + 1] = 65;
+    }
+    weatherSystem.geometry.attributes.position.needsUpdate = true;
+  }
+
   renderer.render(scene, camera);
 
   const totalCars = cars.length;
