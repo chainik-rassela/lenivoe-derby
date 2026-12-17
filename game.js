@@ -1152,11 +1152,16 @@ function menuIdleLoop() {
     menuAnimId = null;
     return;
   }
-  menuOrbitAngle += 0.008;
-  camera.position.set(Math.cos(menuOrbitAngle) * 14, 6.2, Math.sin(menuOrbitAngle) * 14);
-  camera.lookAt(3.6, 1.2, 0);
+  menuOrbitAngle += 0.0035;
+  const dist = 12.5;
+  const cx = Math.cos(menuOrbitAngle) * dist;
+  const cz = Math.sin(menuOrbitAngle) * dist;
+  // Вектор «вправо» относительно взгляда камеры, чтобы машина всегда оставалась строго в левой части экрана
+  const rightX = Math.sin(menuOrbitAngle);
+  const rightZ = -Math.cos(menuOrbitAngle);
+
+  camera.position.set(cx, 5.2, cz);
+  camera.lookAt(rightX * 3.8, 1.1, rightZ * 3.8);
   renderer.render(scene, camera);
   menuAnimId = requestAnimationFrame(menuIdleLoop);
 }
-
-menuIdleLoop();
