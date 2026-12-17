@@ -123,7 +123,7 @@ body {
 #overlay {
   position: fixed;
   inset: 0;
-  background: linear-gradient(90deg, rgba(12, 10, 8, 0.15) 0%, rgba(12, 10, 8, 0.78) 42%, rgba(12, 10, 8, 0.92) 100%);
+  background: linear-gradient(90deg, rgba(12, 10, 8, 0) 0%, rgba(12, 10, 8, 0) 48%, rgba(12, 10, 8, 0.88) 62%, rgba(12, 10, 8, 0.95) 100%);
   display: flex;
   align-items: center;
   justify-content: flex-end;
