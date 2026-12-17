@@ -14,20 +14,22 @@
     align-items: center;
     justify-content: center;
     min-height: 100vh;
+    overflow: hidden;
   }
   #hud {
-    width: 900px;
+    width: 1200px;
+    max-width: 98vw;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 10px 16px;
+    padding: 10px 20px;
     background: #221d18;
     border: 2px solid #5c4938;
     border-bottom: none;
     box-sizing: border-box;
   }
   #hp-wrap {
-    width: 220px;
+    width: 240px;
     height: 18px;
     background: #331a1a;
     border: 2px solid #7a5c43;
@@ -36,14 +38,18 @@
     width: 100%;
     height: 100%;
     background: #2ecc71;
+    transition: width 0.1s, background 0.2s;
   }
   .wrap {
     position: relative;
-    width: 900px;
-    height: 560px;
+    width: 1200px;
+    height: 760px;
+    max-width: 98vw;
   }
   canvas {
     display: block;
+    width: 100%;
+    height: 100%;
     background: #24331d;
     border: 2px solid #5c4938;
     box-sizing: border-box;
@@ -51,9 +57,9 @@
   #overlay {
     position: absolute;
     top: 0; left: 0;
-    width: 900px;
-    height: 560px;
-    background: rgba(15, 12, 10, 0.85);
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 12, 10, 0.86);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -62,10 +68,10 @@
     padding: 20px;
     box-sizing: border-box;
   }
-  h1 { color: #f39c12; margin: 0 0 12px 0; font-size: 32px; }
-  p { max-width: 600px; line-height: 1.5; margin: 0 0 16px 0; }
+  h1 { color: #f39c12; margin: 0 0 12px 0; font-size: 36px; letter-spacing: 2px; }
+  p { max-width: 640px; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px; }
   button {
-    padding: 14px 32px;
+    padding: 15px 36px;
     font-size: 18px;
     font-weight: bold;
     font-family: 'Courier New', monospace;
@@ -81,7 +87,7 @@
 
 <div id="hud">
   <div>
-    <div style="font-size:12px;color:#a89882;">ПРОЧНОСТЬ (БРАЙАН)</div>
+    <div style="font-size:12px;color:#a89882;margin-bottom:3px;">ПРОЧНОСТЬ (БРАЙАН)</div>
     <div id="hp-wrap"><div id="hp-bar"></div></div>
   </div>
   <div><span style="color:#a89882;">НА ХОДУ:</span> <b id="alive" style="color:#f5b041;">6 / 6</b></div>
@@ -90,11 +96,12 @@
 </div>
 
 <div class="wrap">
-  <canvas id="c" width="900" height="560"></canvas>
+  <canvas id="c" width="1200" height="760"></canvas>
   <div id="overlay">
     <h1 id="title">WISCONSIN DERBY 1990</h1>
     <p id="desc">
       Бей соперников <b>бампером или кормой в их бока</b> (лобовой удар бьёт обоих).<br>
+      Удар в заднее крыло закручивает машину в занос!<br>
       Управление: <b>W A S D</b> или <b>Стрелки</b> — езда, <b>ПРОБЕЛ</b> — ручник.
     </p>
     <button id="btn">ВЫЕХАТЬ НА АРЕНУ</button>
@@ -112,12 +119,22 @@ const aliveEl = document.getElementById('alive');
 const killsEl = document.getElementById('kills');
 const btn = document.getElementById('btn');
 
-const ARENA = { x: 450, y: 280, rx: 400, ry: 235 };
+const VIEW_W = 1200, VIEW_H = 760;
+const WORLD_W = 2800, WORLD_H = 1900;
+const ARENA = { x: WORLD_W / 2, y: WORLD_H / 2, rx: 1260, ry: 820 };
+const CAR_W = 46, CAR_H = 24;
+
 const keys = {};
 let cars = [];
 let sparks = [];
+let smokes = [];
+let skids = [];
+let dmgTexts = [];
 let running = false;
 let kills = 0;
+let shake = 0;
+let hitStop = 0;
+let cam = { x: ARENA.x, y: ARENA.y };
 
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
@@ -126,31 +143,71 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 btn.addEventListener('click', startGame);
 
-function makeCar(x, y, ang, color, num, isPlayer) {
+function makeCar(x, y, ang, color, num, isPlayer, style) {
   return {
-    x, y, vx: 0, vy: 0, ang, color, num, isPlayer,
-    hp: isPlayer ? 120 : 100,
-    maxHp: isPlayer ? 120 : 100,
-    dead: false, cd: 0, aiT: 0, aiRev: 0, target: null
+    x, y, vx: 0, vy: 0, ang, vang: 0,
+    color, num, isPlayer,
+    style: style || 'balanced', // 'hunter' (агрессор), 'survivor' (осторожный), 'balanced' (тактик)
+    hp: isPlayer ? 130 : 105,
+    maxHp: isPlayer ? 130 : 105,
+    dead: false, cd: 0,
+    aiT: 0, aiRev: 0, aiTurn: 0.8,
+    aiState: 'hunt',
+    target: null,
+    driftBias: (Math.random() - 0.5) * 0.008
   };
 }
 
 function drawArena() {
   ctx.fillStyle = '#24331d';
-  ctx.fillRect(0, 0, 900, 560);
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+  ctx.beginPath();
+  ctx.ellipse(ARENA.x, ARENA.y, ARENA.rx + 28, ARENA.ry + 28, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#181512';
+  ctx.fill();
 
   ctx.beginPath();
   ctx.ellipse(ARENA.x, ARENA.y, ARENA.rx, ARENA.ry, 0, 0, Math.PI * 2);
   ctx.fillStyle = '#4a3828';
   ctx.fill();
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 16;
   ctx.strokeStyle = '#1c1917';
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.ellipse(ARENA.x, ARENA.y, ARENA.rx - 70, ARENA.ry - 50, 0, 0, Math.PI * 2);
+  ctx.ellipse(ARENA.x, ARENA.y, ARENA.rx - 180, ARENA.ry - 130, 0, 0, Math.PI * 2);
   ctx.fillStyle = '#3f2f21';
   ctx.fill();
+
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.beginPath();
+  ctx.ellipse(ARENA.x, ARENA.y, 750, 480, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(ARENA.x, ARENA.y, 260, 170, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(ARENA.x - 60, ARENA.y);
+  ctx.lineTo(ARENA.x + 60, ARENA.y);
+  ctx.moveTo(ARENA.x, ARENA.y - 60);
+  ctx.lineTo(ARENA.x, ARENA.y + 60);
+  ctx.stroke();
+
+  for (let i = skids.length - 1; i >= 0; i--) {
+    const s = skids[i];
+    s.life--;
+    if (s.life <= 0) { skids.splice(i, 1); continue; }
+    ctx.strokeStyle = `rgba(20, 15, 10, ${(s.life / 320) * 0.45})`;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(s.x1, s.y1);
+    ctx.lineTo(s.x2, s.y2);
+    ctx.stroke();
+  }
 }
 
 function drawCar(c) {
@@ -158,45 +215,284 @@ function drawCar(c) {
   ctx.translate(c.x, c.y);
   ctx.rotate(c.ang);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(-20, -9, 44, 24);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(-21, -9, 46, 24);
+
+  ctx.fillStyle = '#111';
+  ctx.fillRect(10, -14, 10, 3);
+  ctx.fillRect(10, 11, 10, 3);
+  ctx.fillRect(-17, -14, 10, 3);
+  ctx.fillRect(-17, 11, 10, 3);
 
   ctx.fillStyle = c.dead ? '#2b2623' : c.color;
-  ctx.fillRect(-22, -12, 44, 24);
+  ctx.fillRect(-23, -12, 46, 24);
 
-  ctx.fillStyle = c.dead ? '#1c1917' : '#2c3e50';
-  ctx.fillRect(-9, -9, 17, 18);
+  ctx.fillStyle = c.dead ? '#1c1917' : 'rgba(0,0,0,0.22)';
+  ctx.fillRect(6, -10, 14, 20);
+  ctx.fillStyle = c.dead ? '#181513' : '#2c3e50';
+  ctx.fillRect(-10, -9, 15, 18);
 
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 10px Courier New';
-  ctx.fillText(c.num, -6, 3);
+  ctx.fillText(c.num, -7, 3);
 
   ctx.fillStyle = '#95a5a6';
-  ctx.fillRect(19, -13, 4, 26);
-  ctx.fillRect(-23, -13, 3, 26);
+  ctx.fillRect(21, -13, 4, 26);
+  ctx.fillRect(-25, -13, 4, 26);
+
+  if (!c.dead) {
+    ctx.fillStyle = '#f9e79f';
+    ctx.fillRect(23, -10, 2, 4);
+    ctx.fillRect(23, 6, 2, 4);
+  }
 
   ctx.restore();
 
   if (!c.isPlayer && !c.dead) {
     ctx.fillStyle = '#111';
-    ctx.fillRect(c.x - 16, c.y - 22, 32, 4);
-    ctx.fillStyle = c.hp > 40 ? '#e67e22' : '#e74c3c';
-    ctx.fillRect(c.x - 16, c.y - 22, 32 * (c.hp / c.maxHp), 4);
+    ctx.fillRect(c.x - 18, c.y - 24, 36, 4);
+    ctx.fillStyle = c.hp > 45 ? '#e67e22' : '#e74c3c';
+    ctx.fillRect(c.x - 18, c.y - 24, 36 * (c.hp / c.maxHp), 4);
   }
+}
+
+function drawRadar() {
+  const rw = 190, rh = 125;
+  const rx = VIEW_W - rw - 16, ry = VIEW_H - rh - 16;
+
+  ctx.fillStyle = 'rgba(20, 16, 13, 0.8)';
+  ctx.fillRect(rx, ry, rw, rh);
+  ctx.strokeStyle = '#5c4938';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rx, ry, rw, rh);
+
+  const cx = rx + rw / 2, cy = ry + rh / 2;
+  const scaleX = (rw - 20) / (ARENA.rx * 2);
+  const scaleY = (rh - 20) / (ARENA.ry * 2);
+
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, ARENA.rx * scaleX, ARENA.ry * scaleY, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#3f2f21';
+  ctx.fill();
+  ctx.strokeStyle = '#7a5c43';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  cars.forEach(c => {
+    const mx = cx + (c.x - ARENA.x) * scaleX;
+    const my = cy + (c.y - ARENA.y) * scaleY;
+    ctx.beginPath();
+    ctx.arc(mx, my, c.isPlayer ? 4 : 3, 0, Math.PI * 2);
+    ctx.fillStyle = c.dead ? '#555' : (c.isPlayer ? '#3498db' : c.color);
+    ctx.fill();
+    if (c.isPlayer) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  });
 }
 
 function addSparks(x, y, n) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
-    const s = 1.5 + Math.random() * 4;
-    sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 16 });
+    const s = 1.8 + Math.random() * 5;
+    sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 14 + Math.random() * 10 });
   }
+}
+
+function addSmoke(x, y, dark) {
+  smokes.push({
+    x: x + (Math.random() - 0.5) * 8,
+    y: y + (Math.random() - 0.5) * 8,
+    vx: (Math.random() - 0.5) * 0.7,
+    vy: -0.4 - Math.random() * 0.7,
+    r: 4 + Math.random() * 4,
+    life: 26,
+    dark
+  });
+}
+
+function normAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+// Умный ИИ: оценка угроз, уклонение от лобовых/бортовых атак, выход на фланг и добивание
+function computeAI(c) {
+  const aliveEnemies = cars.filter(x => !x.dead && x !== c);
+  if (aliveEnemies.length === 0) return { gas: 0, turn: 0, drift: false };
+
+  const hpRatio = c.hp / c.maxHp;
+  const spd = Math.hypot(c.vx, c.vy);
+
+  // 1. Проверка критической опасности: летит ли кто-то прямо в нас на большой скорости
+  let threat = null;
+  let minThreatTime = 999;
+
+  for (const e of aliveEnemies) {
+    const dx = c.x - e.x, dy = c.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 340) continue;
+
+    const eSpd = Math.hypot(e.vx, e.vy);
+    if (eSpd < 2.2) continue;
+
+    // Скорость сближения врага с нами
+    const nx = dx / dist, ny = dy / dist;
+    const closing = (e.vx - c.vx) * nx + (e.vy - c.vy) * ny;
+    if (closing <= 1.5) continue;
+
+    // Насколько точно нос врага смотрит в нашу сторону
+    const eAim = Math.cos(e.ang) * nx + Math.sin(e.ang) * ny;
+    // Под каким углом удар придётся по нам (опасно, если в наш борт или если у нас мало ХП в лоб)
+    const mySideExposure = Math.abs(-Math.sin(c.ang) * nx + Math.cos(c.ang) * ny);
+    const isHeadOn = (Math.cos(c.ang) * -nx + Math.sin(c.ang) * -ny) > 0.75 && eAim > 0.75;
+
+    const shouldDodge =
+      (eAim > 0.78 && mySideExposure > 0.55) || // Враг летит нам в борт!
+      (isHeadOn && (hpRatio < 0.55 || c.style === 'survivor' || e.hp > c.hp + 20)); // Опасный лобовой таран
+
+    const tti = dist / closing;
+    if (shouldDodge && tti < 48 && tti < minThreatTime) {
+      minThreatTime = tti;
+      threat = e;
+    }
+  }
+
+  // Если обнаружена прямая угроза тарана — уклоняемся перпендикулярно траектории врага!
+  if (threat) {
+    const eAng = Math.atan2(threat.vy, threat.vx);
+    const side1 = normAngle(eAng + Math.PI / 2);
+    const side2 = normAngle(eAng - Math.PI / 2);
+    // Выбираем ту сторону отхода, куда проще довернуть и которая не ведёт в стену
+    const test1X = c.x + Math.cos(side1) * 180, test1Y = c.y + Math.sin(side1) * 180;
+    const wall1 = Math.hypot((test1X - ARENA.x) / ARENA.rx, (test1Y - ARENA.y) / ARENA.ry);
+    const evadeAng = wall1 > 0.88 ? side2 : (Math.abs(normAngle(side1 - c.ang)) < Math.abs(normAngle(side2 - c.ang)) ? side1 : side2);
+
+    const d = normAngle(evadeAng - c.ang);
+    return {
+      gas: 1.0,
+      turn: Math.max(-1, Math.min(1, d * 3.2)),
+      drift: Math.abs(d) > 0.85 && spd > 3.5
+    };
+  }
+
+  // 2. Выбор цели и тактики (победить любой ценой)
+  c.aiT--;
+  if (!c.target || c.target.dead || c.aiT <= 0) {
+    let bestScore = -Infinity;
+    for (const e of aliveEnemies) {
+      const dist = Math.hypot(e.x - c.x, e.y - c.y);
+      const eHpRatio = e.hp / e.maxHp;
+      // Приоритет: добить подранка (особенно если остался 1 на 1 или у врага < 40% ХП)
+      let score = (1 - eHpRatio) * 140 - dist * 0.08;
+      // Бонус, если мы уже заходим врагу в борт
+      const toE = Math.atan2(e.y - c.y, e.x - c.x);
+      const sideFactor = Math.abs(Math.sin(toE - e.ang));
+      score += sideFactor * 55;
+      // Если бот ранен и жив ещё кто-то третий — пусть враги сами друг друга бьют
+      if (hpRatio < 0.45 && aliveEnemies.length > 1 && eHpRatio > 0.5) {
+        score -= 70;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        c.target = e;
+      }
+    }
+    c.aiT = 45 + Math.random() * 45;
+  }
+
+  // 3. Определяем режим: "осторожное выживание" (если мало ХП и врагов >= 2) или "атака во фланг"
+  const playSafe = (hpRatio < 0.42 && aliveEnemies.length >= 2 && c.style !== 'hunter') ||
+                   (c.style === 'survivor' && hpRatio < 0.65 && aliveEnemies.length >= 2);
+
+  let aimX = ARENA.x, aimY = ARENA.y;
+  let desiredGas = 0.95;
+
+  if (playSafe) {
+    // Держим дистанцию от ближайшего врага, двигаясь по дуге ближе к центру/свободной зоне
+    let nearest = aliveEnemies[0];
+    let minD = Infinity;
+    for (const e of aliveEnemies) {
+      const d = Math.hypot(e.x - c.x, e.y - c.y);
+      if (d < minD) { minD = d; nearest = e; }
+    }
+    const awayAng = Math.atan2(c.y - nearest.y, c.x - nearest.x);
+    // Смещаем курс к центру, чтобы не зажаться у борта
+    const toCenter = Math.atan2(ARENA.y - c.y, ARENA.x - c.x);
+    const safeAng = Math.atan2(Math.sin(awayAng) * 0.7 + Math.sin(toCenter) * 0.5, Math.cos(awayAng) * 0.7 + Math.cos(toCenter) * 0.5);
+    aimX = c.x + Math.cos(safeAng) * 250;
+    aimY = c.y + Math.sin(safeAng) * 250;
+    desiredGas = minD < 450 ? 1.0 : 0.75;
+  } else if (c.target) {
+    // Атака: выходим не в лоб врагу, а в точку сбоку от его траектории (T-bone таран)
+    const t = c.target;
+    const dist = Math.hypot(t.x - c.x, t.y - c.y);
+    const lead = Math.min(22, dist / 9);
+    const futX = t.x + t.vx * lead;
+    const futY = t.y + t.vy * lead;
+
+    // Если враг едет прямо навстречу нам — берём чуть в сторону, чтобы не биться лоб в лоб
+    const toFut = Math.atan2(futY - c.y, futX - c.x);
+    const headOnRisk = Math.cos(toFut - t.ang) < -0.78 && dist < 380;
+
+    if (headOnRisk && hpRatio <= t.hp / t.maxHp) {
+      const flankSide = normAngle(toFut - c.ang) >= 0 ? 1 : -1;
+      const offsetAng = toFut + flankSide * 0.65;
+      aimX = c.x + Math.cos(offsetAng) * 220;
+      aimY = c.y + Math.sin(offsetAng) * 220;
+    } else {
+      // Целимся перпендикулярно корпусу цели (в левый или правый борт)
+      const perpX = -Math.sin(t.ang), perpY = Math.cos(t.ang);
+      const sideSign = ((c.x - t.x) * perpX + (c.y - t.y) * perpY) >= 0 ? 1 : -1;
+      const flankOffset = dist > 200 ? 32 : 0;
+      aimX = futX + perpX * sideSign * flankOffset;
+      aimY = futY + perpY * sideSign * flankOffset;
+    }
+    desiredGas = 1.0;
+  }
+
+  // 4. Мягкое отталкивание от бортов арены заранее, чтобы не впечатываться в стену
+  const wallRatio = Math.hypot((c.x - ARENA.x) / ARENA.rx, (c.y - ARENA.y) / ARENA.ry);
+  if (wallRatio > 0.84) {
+    const toCenter = Math.atan2(ARENA.y - c.y, ARENA.x - c.x);
+    const wantRaw = Math.atan2(aimY - c.y, aimX - c.x);
+    const blend = Math.min(1, (wallRatio - 0.84) * 6);
+    const finalAng = Math.atan2(
+      Math.sin(wantRaw) * (1 - blend) + Math.sin(toCenter) * blend,
+      Math.cos(wantRaw) * (1 - blend) + Math.cos(toCenter) * blend
+    );
+    aimX = c.x + Math.cos(finalAng) * 200;
+    aimY = c.y + Math.sin(finalAng) * 200;
+  }
+
+  const want = Math.atan2(aimY - c.y, aimX - c.x);
+  const d = normAngle(want - c.ang);
+  const turn = Math.max(-1, Math.min(1, d * 2.9));
+  const gas = Math.abs(d) > 1.85 ? 0.45 : desiredGas;
+  const drift = Math.abs(d) > 0.95 && spd > 4.4;
+
+  return { gas, turn, drift };
 }
 
 function updateCar(c) {
   if (c.cd > 0) c.cd--;
+
+  if (!c.dead && c.hp < c.maxHp * 0.55 && Math.random() < 0.35) {
+    const hx = c.x + Math.cos(c.ang) * 14;
+    const hy = c.y + Math.sin(c.ang) * 14;
+    addSmoke(hx, hy, c.hp < c.maxHp * 0.25);
+  } else if (c.dead && Math.random() < 0.25) {
+    addSmoke(c.x, c.y, true);
+  }
+
+  c.ang += c.vang;
+  c.vang *= 0.86;
+
   if (c.dead) {
-    c.vx *= 0.9; c.vy *= 0.9;
+    c.vx *= 0.92; c.vy *= 0.92;
     c.x += c.vx; c.y += c.vy;
     return;
   }
@@ -204,92 +500,176 @@ function updateCar(c) {
   let gas = 0, turn = 0, drift = false;
   if (c.isPlayer) {
     if (keys['KeyW'] || keys['ArrowUp']) gas += 1;
-    if (keys['KeyS'] || keys['ArrowDown']) gas -= 0.75;
+    if (keys['KeyS'] || keys['ArrowDown']) gas -= 0.78;
     if (keys['KeyA'] || keys['ArrowLeft']) turn -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) turn += 1;
     if (keys['Space']) drift = true;
   } else {
-    c.aiT--;
     if (c.aiRev > 0) {
-      c.aiRev--; gas = -0.8; turn = 0.8;
+      c.aiRev--;
+      gas = -0.88;
+      turn = c.aiTurn;
     } else {
-      if (!c.target || c.target.dead || c.aiT <= 0) {
-        const list = cars.filter(x => !x.dead && x !== c);
-        c.target = list[Math.floor(Math.random() * list.length)];
-        c.aiT = 70 + Math.random() * 70;
-      }
-      if (c.target) {
-        const want = Math.atan2(c.target.y - c.y, c.target.x - c.x);
-        let d = want - c.ang;
-        while (d > Math.PI) d -= Math.PI * 2;
-        while (d < -Math.PI) d += Math.PI * 2;
-        turn = Math.max(-1, Math.min(1, d * 2.5));
-        gas = Math.abs(d) > 1.8 ? 0.45 : 0.95;
-      }
+      const cmd = computeAI(c);
+      gas = cmd.gas;
+      turn = cmd.turn;
+      drift = cmd.drift;
     }
   }
 
   const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
   const rx = -fy, ry = fx;
-  const power = 0.25 * (0.45 + 0.55 * (c.hp / c.maxHp));
+
+  const power = 0.32 * (0.5 + 0.5 * (c.hp / c.maxHp));
   c.vx += fx * gas * power;
   c.vy += fy * gas * power;
 
   const fSpd = c.vx * fx + c.vy * fy;
   const lSpd = c.vx * rx + c.vy * ry;
-  const grip = drift ? 0.93 : 0.82;
-  const drag = drift ? 0.96 : 0.975;
+
+  const grip = drift ? 0.945 : 0.81;
+  const drag = drift ? 0.972 : 0.981;
 
   c.vx = (fx * fSpd + rx * lSpd * grip) * drag;
   c.vy = (fy * fSpd + ry * lSpd * grip) * drag;
 
   const spd = Math.hypot(c.vx, c.vy);
-  if (spd > 0.3) {
-    const dir = fSpd >= -0.1 ? 1 : -1;
-    c.ang += turn * (drift ? 0.068 : 0.05) * Math.min(1, spd / 2) * dir;
+  if (spd > 0.25) {
+    const dir = fSpd >= -0.15 ? 1 : -1;
+    const steerRate = drift ? 0.072 : 0.052;
+    const pull = (c.hp < c.maxHp * 0.45 && gas > 0) ? c.driftBias : 0;
+    c.ang += (turn * steerRate * Math.min(1, spd / 1.8) * dir) + pull;
   }
 
+  const prevX = c.x, prevY = c.y;
   c.x += c.vx;
   c.y += c.vy;
 
-  const nx = (c.x - ARENA.x) / (ARENA.rx - 22);
-  const ny = (c.y - ARENA.y) / (ARENA.ry - 22);
+  if ((Math.abs(lSpd) > 1.6 || (drift && spd > 2.2)) && skids.length < 650) {
+    const bx = prevX - fx * 15, by = prevY - fy * 15;
+    const nx = c.x - fx * 15, ny = c.y - fy * 15;
+    skids.push({ x1: bx - rx * 9, y1: by - ry * 9, x2: nx - rx * 9, y2: ny - ry * 9, life: 320 });
+    skids.push({ x1: bx + rx * 9, y1: by + ry * 9, x2: nx + rx * 9, y2: ny + ry * 9, life: 320 });
+  }
+
+  const nx = (c.x - ARENA.x) / (ARENA.rx - 24);
+  const ny = (c.y - ARENA.y) / (ARENA.ry - 24);
   if (Math.hypot(nx, ny) > 1) {
     const a = Math.atan2(ny, nx);
-    c.x = ARENA.x + Math.cos(a) * (ARENA.rx - 22);
-    c.y = ARENA.y + Math.sin(a) * (ARENA.ry - 22);
-    c.vx *= -0.45; c.vy *= -0.45;
-    if (!c.isPlayer) c.aiRev = 25;
-    addSparks(c.x, c.y, 4);
+    c.x = ARENA.x + Math.cos(a) * (ARENA.rx - 24);
+    c.y = ARENA.y + Math.sin(a) * (ARENA.ry - 24);
+    const impact = Math.hypot(c.vx, c.vy);
+    c.vx *= -0.45;
+    c.vy *= -0.45;
+    c.vang += (Math.random() - 0.5) * 0.08;
+    if (!c.isPlayer) {
+      c.aiRev = 24;
+      const toCenter = Math.atan2(ARENA.y - c.y, ARENA.x - c.x);
+      c.aiTurn = normAngle(toCenter - c.ang) > 0 ? -0.95 : 0.95;
+    }
+    if (impact > 2) addSparks(c.x, c.y, 6);
   }
+}
+
+function getAxes(c) {
+  const cos = Math.cos(c.ang), sin = Math.sin(c.ang);
+  return [{ x: cos, y: sin }, { x: -sin, y: cos }];
+}
+
+function project(c, axis) {
+  const cos = Math.cos(c.ang), sin = Math.sin(c.ang);
+  const hw = CAR_W * 0.5, hh = CAR_H * 0.5;
+  const r = Math.abs(axis.x * cos + axis.y * sin) * hw +
+            Math.abs(axis.x * -sin + axis.y * cos) * hh;
+  const center = c.x * axis.x + c.y * axis.y;
+  return { min: center - r, max: center + r };
 }
 
 function checkHits() {
   for (let i = 0; i < cars.length; i++) {
     for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 34 && dist > 0.01) {
-        const nx = dx / dist, ny = dy / dist;
-        const ov = 34 - dist;
-        a.x -= nx * ov * 0.5; a.y -= ny * ov * 0.5;
-        b.x += nx * ov * 0.5; b.y += ny * ov * 0.5;
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 65) continue;
 
-        const rv = -((b.vx - a.vx) * nx + (b.vy - a.vy) * ny);
+      const axes = [...getAxes(a), ...getAxes(b)];
+      let minOverlap = Infinity;
+      let mtv = null;
+
+      for (const ax of axes) {
+        const p1 = project(a, ax);
+        const p2 = project(b, ax);
+        const ov = Math.min(p1.max, p2.max) - Math.max(p1.min, p2.min);
+        if (ov <= 0) { minOverlap = 0; break; }
+        if (ov < minOverlap) {
+          minOverlap = ov;
+          mtv = ax;
+        }
+      }
+
+      if (minOverlap > 0 && mtv) {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const sign = (dx * mtv.x + dy * mtv.y) >= 0 ? 1 : -1;
+        const nx = mtv.x * sign, ny = mtv.y * sign;
+
+        a.x -= nx * minOverlap * 0.5;
+        a.y -= ny * minOverlap * 0.5;
+        b.x += nx * minOverlap * 0.5;
+        b.y += ny * minOverlap * 0.5;
+
+        const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+        const rv = -(rvx * nx + rvy * ny);
+
         if (rv > 0) {
-          a.vx -= nx * rv * 0.85; a.vy -= ny * rv * 0.85;
-          b.vx += nx * rv * 0.85; b.vy += ny * rv * 0.85;
+          const impulse = rv * 0.9;
+          a.vx -= nx * impulse; a.vy -= ny * impulse;
+          b.vx += nx * impulse; b.vy += ny * impulse;
 
-          if (rv > 1.3) {
-            addSparks((a.x + b.x) / 2, (a.y + b.y) / 2, 12);
+          const cx = (a.x + b.x) * 0.5, cy = (a.y + b.y) * 0.5;
+          const torqueA = ((cx - a.x) * ny - (cy - a.y) * nx) * impulse * 0.0045;
+          const torqueB = ((cx - b.x) * -ny - (cy - b.y) * -nx) * impulse * 0.0045;
+          a.vang -= torqueA;
+          b.vang -= torqueB;
+
+          // После столкновения боты переоценивают обстановку
+          if (!a.isPlayer) a.aiT = Math.min(a.aiT, 12);
+          if (!b.isPlayer) b.aiT = Math.min(b.aiT, 12);
+
+          if (rv > 1.35) {
+            addSparks(cx, cy, Math.min(24, Math.floor(rv * 3)));
+            if (a.isPlayer || b.isPlayer) {
+              shake = Math.min(14, rv * 1.6);
+              if (rv > 4.5) hitStop = 2;
+            }
+
             const af = Math.cos(a.ang) * nx + Math.sin(a.ang) * ny;
             const bf = -(Math.cos(b.ang) * nx + Math.sin(b.ang) * ny);
-            const dmg = rv * 5.2;
-            if (!a.dead && a.cd === 0) { a.hp = Math.max(0, a.hp - dmg * (Math.abs(af) > 0.65 ? 0.55 : 1.35)); a.cd = 10; }
-            if (!b.dead && b.cd === 0) { b.hp = Math.max(0, b.hp - dmg * (Math.abs(bf) > 0.65 ? 0.55 : 1.35)); b.cd = 10; }
-            if (!a.dead && a.hp <= 0) { a.dead = true; addSparks(a.x, a.y, 20); if (b.isPlayer) kills++; }
-            if (!b.dead && b.hp <= 0) { b.dead = true; addSparks(b.x, b.y, 20); if (a.isPlayer) kills++; }
+            const dmg = rv * 4.6;
+
+            if (!a.dead && a.cd === 0) {
+              const multA = Math.abs(af) > 0.65 ? 0.5 : 1.4;
+              const dA = Math.round(dmg * multA);
+              a.hp = Math.max(0, a.hp - dA);
+              a.cd = 10;
+              dmgTexts.push({ x: a.x, y: a.y - 20, val: '-' + dA, color: multA > 1 ? '#ff4d4d' : '#f5b041', life: 32 });
+            }
+            if (!b.dead && b.cd === 0) {
+              const multB = Math.abs(bf) > 0.65 ? 0.5 : 1.4;
+              const dB = Math.round(dmg * multB);
+              b.hp = Math.max(0, b.hp - dB);
+              b.cd = 10;
+              dmgTexts.push({ x: b.x, y: b.y - 20, val: '-' + dB, color: multB > 1 ? '#ff4d4d' : '#f5b041', life: 32 });
+            }
+
+            if (!a.dead && a.hp <= 0) {
+              a.dead = true;
+              addSparks(a.x, a.y, 28);
+              if (b.isPlayer) kills++;
+            }
+            if (!b.dead && b.hp <= 0) {
+              b.dead = true;
+              addSparks(b.x, b.y, 28);
+              if (a.isPlayer) kills++;
+            }
           }
         }
       }
@@ -300,14 +680,22 @@ function checkHits() {
 function startGame() {
   kills = 0;
   sparks = [];
+  smokes = [];
+  skids = [];
+  dmgTexts = [];
+  shake = 0;
+  hitStop = 0;
+
   cars = [
-    makeCar(210, 280, 0, '#2980b9', '77', true),
-    makeCar(690, 280, Math.PI, '#c0392b', '13', false),
-    makeCar(450, 120, Math.PI / 2, '#d4ac0d', '42', false),
-    makeCar(450, 440, -Math.PI / 2, '#27ae60', '88', false),
-    makeCar(300, 160, 0.7, '#8e44ad', '09', false),
-    makeCar(600, 400, -2.4, '#d35400', '54', false)
+    makeCar(ARENA.x - 850, ARENA.y, 0, '#2980b9', '77', true, 'player'),
+    makeCar(ARENA.x + 850, ARENA.y, Math.PI, '#c0392b', '13', false, 'hunter'),
+    makeCar(ARENA.x, ARENA.y - 560, Math.PI / 2, '#d4ac0d', '42', false, 'survivor'),
+    makeCar(ARENA.x, ARENA.y + 560, -Math.PI / 2, '#27ae60', '88', false, 'balanced'),
+    makeCar(ARENA.x - 580, ARENA.y - 420, 0.65, '#8e44ad', '09', false, 'survivor'),
+    makeCar(ARENA.x + 580, ARENA.y + 420, -2.45, '#d35400', '54', false, 'hunter')
   ];
+  cam.x = cars[0].x;
+  cam.y = cars[0].y;
   running = true;
   overlay.style.display = 'none';
   requestAnimationFrame(loop);
@@ -315,10 +703,48 @@ function startGame() {
 
 function loop() {
   if (!running) return;
-  drawArena();
+
+  if (hitStop > 0) {
+    hitStop--;
+    requestAnimationFrame(loop);
+    return;
+  }
+
   cars.forEach(updateCar);
   checkHits();
+
+  const p = cars[0];
+  const targetCamX = p.x + p.vx * 14;
+  const targetCamY = p.y + p.vy * 14;
+  cam.x += (targetCamX - cam.x) * 0.12;
+  cam.y += (targetCamY - cam.y) * 0.12;
+
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  ctx.save();
+
+  let sx = 0, sy = 0;
+  if (shake > 0.2) {
+    sx = (Math.random() - 0.5) * shake;
+    sy = (Math.random() - 0.5) * shake;
+    shake *= 0.82;
+  } else {
+    shake = 0;
+  }
+
+  ctx.translate(VIEW_W / 2 - cam.x + sx, VIEW_H / 2 - cam.y + sy);
+
+  drawArena();
   cars.forEach(drawCar);
+
+  for (let i = smokes.length - 1; i >= 0; i--) {
+    const m = smokes[i];
+    m.x += m.vx; m.y += m.vy; m.r += 0.25; m.life--;
+    ctx.fillStyle = m.dark ? `rgba(30,30,30,${m.life / 35})` : `rgba(180,180,180,${m.life / 45})`;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fill();
+    if (m.life <= 0) smokes.splice(i, 1);
+  }
 
   for (let i = sparks.length - 1; i >= 0; i--) {
     const s = sparks[i];
@@ -328,9 +754,24 @@ function loop() {
     if (s.life <= 0) sparks.splice(i, 1);
   }
 
-  const p = cars[0];
+  for (let i = dmgTexts.length - 1; i >= 0; i--) {
+    const t = dmgTexts[i];
+    t.y -= 0.7;
+    t.life--;
+    ctx.font = 'bold 13px Courier New';
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.val, t.x - 10, t.y);
+    if (t.life <= 0) dmgTexts.splice(i, 1);
+  }
+
+  ctx.restore();
+
+  drawRadar();
+
   const left = cars.filter(c => !c.isPlayer && !c.dead).length;
-  hpBar.style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
+  const hpPct = Math.max(0, (p.hp / p.maxHp) * 100);
+  hpBar.style.width = hpPct + '%';
+  hpBar.style.background = hpPct > 50 ? '#2ecc71' : (hpPct > 25 ? '#f39c12' : '#e74c3c');
   aliveEl.textContent = (left + (p.dead ? 0 : 1)) + ' / 6';
   killsEl.textContent = kills;
 
@@ -353,9 +794,10 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+ctx.save();
+ctx.translate(VIEW_W / 2 - ARENA.x, VIEW_H / 2 - ARENA.y);
 drawArena();
+ctx.restore();
 </script>
 </body>
 </html>
-
- 
