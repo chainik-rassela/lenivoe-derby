@@ -401,3 +401,23 @@ button:hover {
   border-color: #f39c12;
   background: #3e3329;
 }
+.countdown {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 92px;
+  font-weight: bold;
+  color: #f39c12;
+  text-shadow: 0 5px 0 #1c1917, 0 0 28px rgba(243, 156, 18, 0.75);
+  z-index: 15;
+  pointer-events: none;
+  user-select: none;
+  letter-spacing: 3px;
+}
+
+.countdown.go {
+  color: #2ecc71;
+  text-shadow: 0 5px 0 #1c1917, 0 0 32px rgba(46, 204, 113, 0.85);
+}
+
